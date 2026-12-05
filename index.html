@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>異世界転生くじ</title>
+<title>異世界転生くじ ～運命の冒険者～</title>
+<meta name="description" content="無料で遊べる異世界転生ブラウザRPG。転生くじ、冒険、魔物育成、ダンジョン攻略を楽しもう。">
 <style>
 *{box-sizing:border-box}
 body{
@@ -8600,7 +8601,7 @@ function render(){
  </button>
 
  <p class="backupCenter">
- 異世界転生くじ Ver.19.0
+ 異世界転生くじ Ver.20.0
  </p>`;
 
  document.getElementById(
@@ -8662,7 +8663,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.19.0<br>"+
+ "異世界転生くじ Ver.20.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8674,7 +8675,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
- "Ver.19.0 安定化アップデート<br>"+
+ "Ver.20.0 正式公開版<br>"+
  "完全無料・課金なし";
 
 }
@@ -8682,5 +8683,44 @@ if(footer){
 })();
 </script>
 
+<script>
+(()=>{
+const home=document.getElementById('homeV17');
+if(!home)return;
+const panel=document.createElement('section');
+panel.className='panel';
+panel.id='releaseGuideV20';
+panel.innerHTML=`
+<h2>📖 冒険者ガイド</h2>
+<details open><summary>初めての冒険</summary><ol>
+<li>転生くじを引いて、種族・職業・固有スキルを決めよう。</li>
+<li>ホームの「冒険」から冒険者を登録しよう。最後の転生結果が使われます。</li>
+<li>冒険に出て魔物を倒し、経験値とゴールドを集めよう。</li>
+<li>HPやMPが減ったら、戦闘終了後に無料の宿屋で回復しよう。</li>
+<li>ギルドの依頼を受け、装備や仲間を強化して迷宮に挑もう。</li>
+</ol><p>冒険者の変更はレベルを初期化します。確認画面をよく読んでください。</p></details>
+<details><summary>攻略・施設の使い方</summary>
+<p>装備強化：ゴールドで武器・防具を購入し、装備・強化できます。</p>
+<p>魔物育成：戦闘後に魔物を仲間にできることがあります。同行する仲間は戦闘を支援します。</p>
+<p>錬金術：素材から回復薬や能力強化薬を作れます。</p>
+<p>ダンジョン：Lv.1、5、10、20で順次挑戦できます。禁忌の迷宮はLv.30から。</p>
+<p>転職：Lv.10、30とギルドランクなどの条件が必要です。再転生はLv.50以上、10000Gが必要です。</p>
+<p>カジノ：ゲーム内ゴールドだけを使うミニゲームです。現金への換金はできません。</p>
+<p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
+<details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
+<details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録、サーバーへのセーブ送信、広告・アクセス解析タグは現在ありません。</p><p>公開基盤のGitHub Pagesでは、アクセス時にIPアドレス等が処理される場合があります。詳細は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>をご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告や解析を導入する場合は、この方針を更新します。</p></details>
+<details><summary>更新履歴</summary><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
+<button id="shareGameV20">ゲームを友達に紹介する</button>
+<p id="shareStatusV20" role="status"></p>`;
+home.appendChild(panel);
+const ad=document.createElement('div');ad.id='futureAdV20';ad.hidden=true;home.appendChild(ad);
+document.getElementById('shareGameV20').onclick=async()=>{
+const url='https://zenkokuhoshou-spec.github.io/isekai-gacha/';
+const text='異世界転生くじ ～運命の冒険者～ 無料ブラウザRPG';
+try{if(navigator.share){await navigator.share({title:text,url});}else if(navigator.clipboard){await navigator.clipboard.writeText(text+' '+url);document.getElementById('shareStatusV20').textContent='紹介リンクをコピーしました。';}else{prompt('紹介リンクをコピー',url);}}catch(e){if(e.name!=='AbortError')prompt('紹介リンクをコピー',url);}
+};
+})();
+</script>
 </body>
 </html>
