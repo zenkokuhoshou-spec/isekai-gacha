@@ -6659,3 +6659,632 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const CK="isekai-craft-v8";
+const LK="isekai-land-v16";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const buildings=[
+ ["農場","🌾",500,"gold",30,1],
+ ["鉱山","⛏️",1500,"4",0.5,5],
+ ["商業施設","🏪",3000,"gold",150,10],
+ ["魔力研究所","🔮",5000,"3",0.5,15],
+ ["星詠みの塔","🌟",15000,"5",0.1,25],
+ ["領主の城","🏰",30000,"gold",1000,30]
+];
+
+const names={
+ gold:"ゴールド",
+ "3":"魔力結晶",
+ "4":"古代の鉱石",
+ "5":"星の雫"
+};
+
+let l=Object.assign({
+ levels:{},
+ pending:{},
+ last:Date.now(),
+ totalGold:0,
+ totalMaterials:0,
+ log:"自分だけの領地を発展させよう。"
+},read(LK));
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+function level(i){
+ return Number(l.levels[i])||0;
+}
+
+function production(i){
+ return buildings[i][4]*level(i);
+}
+
+function cost(i){
+ return Math.floor(
+ buildings[i][2]*Math.pow(1.5,level(i))
+ );
+}
+
+function rates(){
+ const result={};
+
+ buildings.forEach((b,i)=>{
+ result[b[3]]=
+ (result[b[3]]||0)+production(i);
+ });
+
+ return result;
+}
+
+function accrue(){
+ const now=Date.now();
+
+ const elapsed=Math.max(
+ 0,
+ Math.min(
+ 86400000,
+ now-l.last
+ )
+ );
+
+ const hours=elapsed/3600000;
+
+ const current=rates();
+
+ Object.keys(current).forEach(k=>{
+
+ l.pending[k]=Math.min(
+ current[k]*24,
+ (Number(l.pending[k])||0)
+ +current[k]*hours
+ );
+
+ });
+
+ l.last=now;
+
+ write(LK,l);
+}
+
+function totalLevel(){
+ return buildings.reduce(
+ (sum,b,i)=>sum+level(i),0
+ );
+}
+
+function landRank(){
+ const n=totalLevel();
+
+ if(n>=120)return "伝説の大帝国";
+ if(n>=100)return "大帝国";
+ if(n>=75)return "王国";
+ if(n>=50)return "大都市";
+ if(n>=30)return "城塞都市";
+ if(n>=15)return "地方都市";
+ if(n>=5)return "発展した村";
+ if(n>=1)return "小さな村";
+
+ return "未開拓の土地";
+}
+
+const css=document.createElement("style");
+
+css.textContent=`
+#landScreen .landCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #8caa78;
+ border-radius:14px;
+ background:#211c35;
+}
+#landScreen .landCenter{
+ text-align:center;
+}
+#landScreen .landGold{
+ color:#ffda78;
+}
+#landScreen .landGood{
+ color:#8de5a2;
+}
+#landScreen .landIcon{
+ font-size:48px;
+ text-align:center;
+}
+#landScreen .landGrid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+#landScreen .landTile{
+ background:#151225;
+ border:1px solid #82749b;
+ border-radius:10px;
+ padding:12px 5px;
+ text-align:center;
+}
+#landScreen .landBar{
+ height:9px;
+ border-radius:8px;
+ overflow:hidden;
+ background:#151225;
+}
+#landScreen .landFill{
+ height:100%;
+ background:linear-gradient(
+ 90deg,#537d55,#b8e68a
+ );
+}
+#landScreen .landLog{
+ padding:14px;
+ border-radius:10px;
+ background:#151225;
+ line-height:1.8;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.textContent="🏰 領地経営";
+
+tabs.after(launch);
+
+const screen=document.createElement("section");
+
+screen.id="landScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let a=null;
+let timer=null;
+
+function open(){
+ a=read(AK);
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d.run||b.run){
+ alert("迷宮から帰還してください。");
+ return;
+ }
+
+ accrue();
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+
+ if(timer)clearInterval(timer);
+
+ timer=setInterval(()=>{
+ accrue();
+ updatePending();
+ },10000);
+}
+
+launch.onclick=open;
+
+function upgrade(i){
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const b=buildings[i];
+ const lv=level(i);
+
+ if(lv>=20)return;
+ if(a.hero.lv<b[5])return;
+
+ const price=cost(i);
+
+ if(a.gold<price){
+ alert("ゴールドが足りません。");
+ return;
+ }
+
+ accrue();
+
+ a.gold-=price;
+
+ l.levels[i]=lv+1;
+
+ l.log=b[0]+"がLv."+
+ (lv+1)+"になりました！";
+
+ write(AK,a);
+ write(LK,l);
+
+ render();
+}
+
+function collect(){
+ accrue();
+
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const c=Object.assign({
+ materials:{},
+ items:{},
+ discovered:{},
+ crafted:0,
+ collected:0,
+ log:"素材を集めよう。"
+ },read(CK));
+
+ let messages=[];
+
+ Object.keys(l.pending).forEach(k=>{
+
+ const amount=Math.floor(
+ Number(l.pending[k])||0
+ );
+
+ if(amount<=0)return;
+
+ l.pending[k]-=amount;
+
+ if(k==="gold"){
+
+ a.gold=(Number(a.gold)||0)+amount;
+
+ l.totalGold+=amount;
+
+ messages.push(amount+"G");
+
+ }else{
+
+ c.materials[k]=
+ (Number(c.materials[k])||0)+amount;
+
+ c.discovered[k]=true;
+
+ l.totalMaterials+=amount;
+
+ messages.push(names[k]+" ×"+amount);
+
+ }
+
+ });
+
+ if(messages.length===0){
+ l.log="まだ受け取れる資源がありません。";
+ }else{
+ l.log="領地から資源を回収！ "+
+ messages.join(" / ");
+ }
+
+ write(AK,a);
+ write(CK,c);
+ write(LK,l);
+
+ render();
+}
+
+function pendingHTML(){
+
+ const current=rates();
+
+ let html="";
+
+ Object.keys(current).forEach(k=>{
+
+ if(current[k]<=0)return;
+
+ const amount=Math.floor(
+ Number(l.pending[k])||0
+ );
+
+ const capacity=current[k]*24;
+
+ const percent=Math.min(
+ 100,
+ (Number(l.pending[k])||0)
+ /capacity*100
+ );
+
+ html+=`
+ <div style="margin:14px 0">
+
+ <p>
+ ${names[k]}：
+ <span class="landGold">
+ ${amount}${k==="gold"?"G":"個"}
+ </span>
+ </p>
+
+ <div class="landBar">
+
+ <div class="landFill"
+ style="width:${percent}%">
+ </div>
+
+ </div>
+
+ <p style="font-size:12px">
+ 蓄積率：${Math.floor(percent)}%
+ </p>
+
+ </div>`;
+
+ });
+
+ return html||
+ "<p>施設を建設すると生産が始まります。</p>";
+}
+
+function updatePending(){
+
+ const el=document.getElementById(
+ "landPending"
+ );
+
+ if(el)el.innerHTML=pendingHTML();
+
+ const btn=document.getElementById(
+ "landCollect"
+ );
+
+ if(btn){
+
+ btn.disabled=!Object.values(l.pending)
+ .some(v=>Math.floor(v)>0);
+
+ }
+}
+
+function render(){
+
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const current=rates();
+
+ let html=`
+ <h1 class="landCenter">
+ 🏰 領地経営
+ </h1>
+
+ <div class="landCard landCenter">
+
+ <div class="landIcon">
+ 🏰
+ </div>
+
+ <p>現在の領地ランク</p>
+
+ <h1 class="landGold">
+ ${landRank()}
+ </h1>
+
+ <p>総施設レベル：${totalLevel()}</p>
+
+ <p>所持金：${a.gold}G</p>
+
+ </div>
+
+ <p class="landLog">${l.log}</p>
+
+ <div class="landCard">
+
+ <h2>🗺️ 領地マップ</h2>
+
+ <div class="landGrid">`;
+
+ buildings.forEach((b,i)=>{
+
+ html+=`
+ <div class="landTile"
+ style="opacity:${level(i)>0?1:.45}">
+
+ <div style="font-size:38px">
+ ${b[1]}
+ </div>
+
+ <p>${b[0]}</p>
+
+ <p>
+ ${level(i)>0?
+ "Lv."+level(i):
+ "未建設"}
+ </p>
+
+ </div>`;
+
+ });
+
+ html+=`
+ </div>
+
+ </div>
+
+ <div class="landCard">
+
+ <h2>📦 蓄積された資源</h2>
+
+ <div id="landPending">
+ ${pendingHTML()}
+ </div>
+
+ <button id="landCollect">
+ 資源を一括回収
+ </button>
+
+ <p>最大24時間分まで蓄積できます。</p>
+
+ </div>
+
+ <div class="landCard">
+
+ <h2>📈 1時間あたりの生産量</h2>
+
+ <p>ゴールド：${current.gold||0}G</p>
+
+ <p>古代の鉱石：${current["4"]||0}個</p>
+
+ <p>魔力結晶：${current["3"]||0}個</p>
+
+ <p>星の雫：${(current["5"]||0).toFixed(1)}個</p>
+
+ </div>
+
+ <h2>🔨 施設建設・強化</h2>`;
+
+ buildings.forEach((b,i)=>{
+
+ const lv=level(i);
+ const price=cost(i);
+ const unlocked=a.hero.lv>=b[5];
+
+ html+=`
+ <div class="landCard">
+
+ <div class="landIcon">
+ ${b[1]}
+ </div>
+
+ <h2>${b[0]}</h2>
+
+ <p>施設レベル：${lv}/20</p>
+
+ <p>
+ 生産物：${names[b[3]]}
+ </p>
+
+ <p>
+ 現在の生産量：
+ ${Number(production(i).toFixed(2))}/時間
+ </p>
+
+ ${lv<20?`
+ <p class="landGood">
+ 強化後：
+ ${Number((b[4]*(lv+1)).toFixed(2))}/時間
+ </p>
+
+ <p class="landGold">
+ 必要費用：${price}G
+ </p>`:""}
+
+ <p>
+ 解放条件：冒険者Lv.${b[5]}
+ </p>
+
+ <button id="landUpgrade${i}"
+ ${lv>=20||!unlocked||a.gold<price?
+ "disabled":""}>
+
+ ${lv>=20?
+ "最大レベル":
+ !unlocked?
+ "未解放":
+ lv===0?
+ "施設を建設する":
+ "施設を強化する"}
+
+ </button>
+
+ </div>`;
+
+ });
+
+ html+=`
+ <div class="landCard">
+
+ <h2>📖 領地の累計記録</h2>
+
+ <p>累計生産ゴールド：${l.totalGold}G</p>
+
+ <p>累計回収素材：${l.totalMaterials}個</p>
+
+ <p>総施設レベル：${totalLevel()}/120</p>
+
+ <p>領地は再転生後も引き継がれます。</p>
+
+ </div>
+
+ <button id="landExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="landCenter">
+ 異世界転生くじ Ver.16.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ buildings.forEach((b,i)=>{
+
+ document.getElementById(
+ "landUpgrade"+i
+ ).onclick=()=>upgrade(i);
+
+ });
+
+ document.getElementById(
+ "landCollect"
+ ).onclick=collect;
+
+ document.getElementById(
+ "landExit"
+ ).onclick=()=>{
+
+ accrue();
+
+ if(timer)clearInterval(timer);
+
+ location.reload();
+
+ };
+
+ updatePending();
+}
+
+accrue();
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.16.0 領地経営<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
