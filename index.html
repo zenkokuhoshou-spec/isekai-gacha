@@ -3605,3 +3605,519 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k));
+ }catch(e){return null}
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const skills=[
+ {
+ name:"剛力",
+ icon:"⚔️",
+ group:"戦闘",
+ desc:"攻撃力 +3",
+ cost:1,
+ max:10,
+ lv:1,
+ stats:{atk:3}
+ },
+ {
+ name:"戦闘本能",
+ icon:"🔥",
+ group:"戦闘",
+ desc:"運 +2",
+ cost:2,
+ max:10,
+ lv:5,
+ stats:{luck:2}
+ },
+ {
+ name:"鉄壁",
+ icon:"🛡️",
+ group:"守護",
+ desc:"防御力 +2",
+ cost:1,
+ max:10,
+ lv:1,
+ stats:{def:2}
+ },
+ {
+ name:"生命力",
+ icon:"❤️",
+ group:"守護",
+ desc:"最大HP +15",
+ cost:1,
+ max:10,
+ lv:1,
+ stats:{maxHp:15}
+ },
+ {
+ name:"魔力増幅",
+ icon:"🪄",
+ group:"魔導",
+ desc:"魔力 +3",
+ cost:1,
+ max:10,
+ lv:1,
+ stats:{mag:3}
+ },
+ {
+ name:"魔力貯蔵",
+ icon:"💧",
+ group:"魔導",
+ desc:"最大MP +10",
+ cost:1,
+ max:10,
+ lv:1,
+ stats:{maxMp:10}
+ },
+ {
+ name:"超越者",
+ icon:"🌟",
+ group:"特殊",
+ desc:"攻撃・防御・魔力・運 +5",
+ cost:5,
+ max:5,
+ lv:30,
+ stats:{
+ atk:5,
+ def:5,
+ mag:5,
+ luck:5
+ }
+ }
+];
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#skillScreen .skillCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #82749b;
+ border-radius:14px;
+ background:#211c35;
+}
+#skillScreen .skillIcon{
+ font-size:42px;
+ text-align:center;
+}
+#skillScreen .skillCenter{
+ text-align:center;
+}
+#skillScreen .skillPoints{
+ font-size:44px;
+ font-weight:bold;
+ color:#ffda78;
+ text-align:center;
+}
+#skillScreen .skillBar{
+ height:10px;
+ border-radius:8px;
+ background:#151225;
+ overflow:hidden;
+ margin:12px 0;
+}
+#skillScreen .skillFill{
+ height:100%;
+ background:linear-gradient(
+ 90deg,#9370db,#ffda78
+ );
+}
+#skillScreen .skillGood{
+ color:#8de5a2;
+}
+#skillScreen .skillGold{
+ color:#ffda78;
+}
+#skillScreen .skillLog{
+ background:#151225;
+ padding:12px;
+ border-radius:10px;
+ line-height:1.8;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.textContent="🌳 スキルツリー";
+
+tabs.after(launch);
+
+const screen=document.createElement("section");
+
+screen.id="skillScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let a=null;
+
+function initialize(){
+ const h=a.hero;
+
+ if(!h.skillTree){
+ h.skillTree={
+ spent:0,
+ levels:{},
+ log:"好きな能力を強化しよう。"
+ };
+ }
+
+ return h.skillTree;
+}
+
+function points(){
+ const h=a.hero;
+ const t=initialize();
+
+ return Math.max(
+ 0,
+ (h.lv-1)*3-t.spent
+ );
+}
+
+function level(i){
+ const t=initialize();
+
+ return Number(t.levels[i])||0;
+}
+
+function open(){
+ a=read(AK);
+
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ initialize();
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+}
+
+launch.onclick=open;
+
+function canLearn(i){
+ const s=skills[i];
+
+ return a.hero.lv>=s.lv
+ &&level(i)<s.max
+ &&points()>=s.cost;
+}
+
+function learn(i){
+ a=read(AK);
+
+ if(!a||!a.hero)return;
+
+ initialize();
+
+ if(!canLearn(i))return;
+
+ const s=skills[i];
+ const h=a.hero;
+ const t=h.skillTree;
+
+ t.spent+=s.cost;
+
+ t.levels[i]=level(i)+1;
+
+ Object.entries(s.stats).forEach(
+ ([key,value])=>{
+
+ h[key]=(Number(h[key])||0)+value;
+
+ if(key==="maxHp"){
+ h.hp=Math.min(
+ h.maxHp,h.hp+value
+ );
+ }
+
+ if(key==="maxMp"){
+ h.mp=Math.min(
+ h.maxMp,h.mp+value
+ );
+ }
+
+ });
+
+ t.log=s.name+"がLv."+
+ t.levels[i]+"になりました！";
+
+ write(AK,a);
+
+ render();
+}
+
+function reset(){
+ a=read(AK);
+
+ if(!a||!a.hero)return;
+
+ const h=a.hero;
+ const t=initialize();
+
+ if(t.spent===0){
+ alert("習得済みスキルがありません。");
+ return;
+ }
+
+ if(a.gold<1000){
+ alert("1000G必要です。");
+ return;
+ }
+
+ if(!confirm(
+ "1000Gでスキルを初期化しますか？"
+ ))return;
+
+ skills.forEach((s,i)=>{
+
+ const n=level(i);
+
+ Object.entries(s.stats).forEach(
+ ([key,value])=>{
+
+ h[key]-=value*n;
+
+ });
+
+ });
+
+ h.hp=Math.min(h.hp,h.maxHp);
+ h.mp=Math.min(h.mp,h.maxMp);
+
+ a.gold-=1000;
+
+ t.spent=0;
+ t.levels={};
+
+ t.log="スキルを初期化しました。";
+
+ write(AK,a);
+
+ render();
+}
+
+function render(){
+
+ const h=a.hero;
+ const t=initialize();
+
+ let html=`
+ <h1 class="skillCenter">
+ 🌳 スキルツリー
+ </h1>
+
+ <div class="skillCard skillCenter">
+
+ <p>使用可能スキルポイント</p>
+
+ <div class="skillPoints">
+ ${points()} SP
+ </div>
+
+ <p>冒険者レベル：${h.lv}</p>
+
+ <p>使用済みSP：${t.spent}</p>
+
+ <p>レベルアップごとに3SP獲得</p>
+
+ </div>
+
+ <p class="skillLog">
+ ${t.log}
+ </p>
+
+ <div class="skillCard">
+
+ <h2>現在の基礎能力値</h2>
+
+ <p>最大HP：${h.maxHp}</p>
+ <p>最大MP：${h.maxMp}</p>
+ <p>攻撃力：${h.atk}</p>
+ <p>防御力：${h.def}</p>
+ <p>魔力：${h.mag}</p>
+ <p>運：${h.luck}</p>
+
+ </div>`;
+
+ let lastGroup="";
+
+ skills.forEach((s,i)=>{
+
+ const n=level(i);
+
+ if(lastGroup!==s.group){
+
+ html+=`<h2>${s.group}系統</h2>`;
+
+ lastGroup=s.group;
+
+ }
+
+ html+=`
+ <div class="skillCard">
+
+ <div class="skillIcon">
+ ${s.icon}
+ </div>
+
+ <h2 class="skillCenter">
+ ${s.name}
+ </h2>
+
+ <p class="skillCenter">
+ Lv.${n} / ${s.max}
+ </p>
+
+ <div class="skillBar">
+
+ <div class="skillFill"
+ style="width:${n/s.max*100}%">
+ </div>
+
+ </div>
+
+ <p class="skillGood">
+ ${s.desc}
+ </p>
+
+ <p>必要レベル：${s.lv}</p>
+
+ <p class="skillGold">
+ 必要SP：${s.cost}
+ </p>
+
+ <button id="skillLearn${i}"
+ ${canLearn(i)?"":"disabled"}>
+
+ ${n>=s.max?
+ "最大レベル到達":
+ h.lv<s.lv?
+ "レベル不足":
+ points()<s.cost?
+ "SP不足":
+ "スキルを強化する"}
+
+ </button>
+
+ </div>`;
+
+ });
+
+ html+=`
+ <div class="skillCard">
+
+ <h2>スキルの振り直し</h2>
+
+ <p>
+ 習得したスキルを初期化して、
+ 使用済みSPをすべて返還します。
+ </p>
+
+ <p>所持金：${a.gold}G</p>
+
+ <button id="skillReset"
+ ${t.spent===0||a.gold<1000?
+ "disabled":""}>
+
+ 初期化する 1000G
+
+ </button>
+
+ </div>
+
+ <div class="skillCard">
+
+ <h2>スキルについて</h2>
+
+ <p>能力強化は戦闘にも反映されます。</p>
+
+ <p>転職してもスキルは維持されます。</p>
+
+ <p>新しい冒険者には引き継ぎません。</p>
+
+ </div>
+
+ <button id="skillExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="skillCenter">
+ 異世界転生くじ Ver.10.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ skills.forEach((s,i)=>{
+
+ const b=document.getElementById(
+ "skillLearn"+i
+ );
+
+ if(b)b.onclick=()=>learn(i);
+
+ });
+
+ document.getElementById(
+ "skillReset"
+ ).onclick=reset;
+
+ document.getElementById(
+ "skillExit"
+ ).onclick=()=>{
+
+ location.reload();
+
+ };
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.10.0 スキルツリー<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
