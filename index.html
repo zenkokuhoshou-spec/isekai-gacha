@@ -3116,3 +3116,492 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const GK="isekai-guild-v7";
+const JK="isekai-job-v9";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k));
+ }catch(e){return null}
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const routes=[
+ [/騎士|重装|盾/,"聖騎士","神盾騎士","🛡️"],
+ [/戦士|剣|勇者|武闘|侍/,"剣豪","剣聖","⚔️"],
+ [/魔法|魔導|魔術|賢者/,"大魔導士","星界魔導士","🪄"],
+ [/盗賊|暗殺|忍者/,"暗殺者","影の支配者","🌑"],
+ [/僧侶|神官|治癒|聖職/,"司祭","神託者","✨"],
+ [/魔物|召喚|調教師|竜使/,"魔獣使役師","幻獣統率者","🐉"],
+ [/商人|行商/,"豪商","黄金の支配者","💰"],
+ [/農民|農夫|農家/,"大地の守り手","豊穣の賢者","🌾"],
+ [/鍛冶|職人|細工/,"名匠","神匠","🔨"],
+ [/料理|調理/,"宮廷料理人","神饌の料理人","🍳"],
+ [/狩人|弓|猟師/,"魔獣狩り","天弓の狩人","🏹"],
+ [/錬金|薬師/,"高位錬金術師","万象の錬金術師","⚗️"],
+ [/漁師|船乗|海賊/,"大海の航海士","海界の覇者","🌊"],
+ [/吟遊|音楽|踊り/,"宮廷芸術家","魂の奏者","🎵"]
+];
+
+const ranks=[
+ ["F",0],
+ ["E",100],
+ ["D",300],
+ ["C",700],
+ ["B",1500],
+ ["A",3000],
+ ["S",6000],
+ ["SS",12000],
+ ["SSS",25000]
+];
+
+let j=Object.assign({
+ total:0,
+ discovered:{},
+ log:"転職神殿へようこそ。"
+},read(JK)||{});
+
+function rank(){
+ const points=Number(read(GK)?.points)||0;
+ let n=0;
+
+ ranks.forEach((r,i)=>{
+ if(points>=r[1])n=i;
+ });
+
+ return n;
+}
+
+function route(name){
+ return routes.find(r=>r[0].test(name))
+ ||[null,"熟練冒険者","運命の超越者","🌟"];
+}
+
+function escapeHtml(v){
+ return String(v??"").replace(
+ /[&<>"']/g,
+ x=>({
+ "&":"&amp;",
+ "<":"&lt;",
+ ">":"&gt;",
+ '"':"&quot;",
+ "'":"&#39;"
+ })[x]
+ );
+}
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#jobScreen .jobCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #82749b;
+ border-radius:14px;
+ background:#211c35;
+}
+#jobScreen .jobIcon{
+ font-size:52px;
+ text-align:center;
+}
+#jobScreen .jobName{
+ color:#ffda78;
+ text-align:center;
+ font-size:24px;
+ font-weight:bold;
+}
+#jobScreen .jobCenter{
+ text-align:center;
+}
+#jobScreen .jobLog{
+ padding:12px;
+ background:#151225;
+ border-radius:10px;
+ line-height:1.8;
+}
+#jobScreen .jobGood{
+ color:#8de5a2;
+}
+#jobScreen .jobBad{
+ color:#ff9090;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="⛩️ 転職神殿";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="jobScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+let a=null;
+
+function open(){
+ a=read(AK);
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function stage(){
+ return Number(a.hero.jobStage)||0;
+}
+
+function baseJob(){
+ const h=a.hero;
+ const job=h.originalJob||h.job;
+
+ if(typeof job==="string")return job;
+
+ return job?.name||"冒険者";
+}
+
+function currentJob(){
+ const h=a.hero;
+ return h.advancedJob||baseJob();
+}
+
+function conditions(){
+ const s=stage();
+
+ if(s===0){
+ return {
+ lv:10,
+ rank:1,
+ gold:500,
+ hp:30,
+ mp:10,
+ atk:8,
+ def:5,
+ mag:8,
+ luck:2
+ };
+ }
+
+ return {
+ lv:30,
+ rank:4,
+ gold:5000,
+ hp:80,
+ mp:30,
+ atk:20,
+ def:12,
+ mag:20,
+ luck:5
+ };
+}
+
+function canChange(){
+ if(stage()>=2)return false;
+
+ const c=conditions();
+
+ return a.hero.lv>=c.lv
+ &&rank()>=c.rank
+ &&a.gold>=c.gold;
+}
+
+function change(){
+ a=read(AK);
+
+ if(!a||!a.hero||!canChange())return;
+
+ const h=a.hero;
+ const s=stage();
+ const c=conditions();
+ const r=route(baseJob());
+ const name=r[s+1];
+
+ if(!confirm(
+ name+"に転職しますか？"
+ ))return;
+
+ if(!h.originalJob){
+ h.originalJob=h.job;
+ }
+
+ h.jobStage=s+1;
+ h.advancedJob=name;
+
+ if(typeof h.job==="string"){
+ h.job=name;
+ }else if(h.job&&typeof h.job==="object"){
+ h.job=Object.assign({},h.job,{
+ name:name
+ });
+ }
+
+ a.gold-=c.gold;
+
+ h.maxHp+=c.hp;
+ h.maxMp+=c.mp;
+ h.atk+=c.atk;
+ h.def+=c.def;
+ h.mag+=c.mag;
+ h.luck+=c.luck;
+
+ h.hp=h.maxHp;
+ h.mp=h.maxMp;
+
+ j.total++;
+ j.discovered[name]=true;
+
+ j.log="おめでとうございます！ "+
+ name+"への転職に成功しました！";
+
+ write(AK,a);
+ write(JK,j);
+
+ render();
+}
+
+function check(ok,label){
+ return `
+ <p class="${ok?"jobGood":"jobBad"}">
+ ${ok?"✅":"❌"} ${label}
+ </p>`;
+}
+
+function render(){
+ a=read(AK);
+
+ if(!a||!a.hero)return;
+
+ const h=a.hero;
+ const s=stage();
+ const r=route(baseJob());
+ const c=conditions();
+
+ let html=`
+ <h1 class="jobCenter">
+ ⛩️ 転職神殿
+ </h1>
+
+ <div class="jobCard">
+
+ <div class="jobIcon">
+ ${r[3]}
+ </div>
+
+ <p class="jobCenter">
+ 現在の職業
+ </p>
+
+ <div class="jobName">
+ ${escapeHtml(currentJob())}
+ </div>
+
+ <p class="jobCenter">
+ ${["基本職","上位職","最上位職"][s]}
+ </p>
+
+ <p>レベル：${h.lv}</p>
+
+ <p>
+ ギルドランク：${ranks[rank()][0]}
+ </p>
+
+ <p>所持金：${a.gold}G</p>
+
+ </div>
+
+ <p class="jobLog">
+ ${escapeHtml(j.log)}
+ </p>
+
+ <div class="jobCard jobCenter">
+
+ <h2>職業進化ルート</h2>
+
+ <p>${escapeHtml(baseJob())}</p>
+
+ <p>⬇️</p>
+
+ <p class="${s>=1?"jobGood":""}">
+ ${r[1]}
+ </p>
+
+ <p>⬇️</p>
+
+ <p class="${s>=2?"jobGood":""}">
+ ${r[2]}
+ </p>
+
+ </div>
+ `;
+
+ if(s<2){
+
+ html+=`
+ <div class="jobCard">
+
+ <h2>次の職業</h2>
+
+ <div class="jobName">
+ ${r[s+1]}
+ </div>
+
+ <h3>転職条件</h3>
+
+ ${check(
+ h.lv>=c.lv,
+ "レベル "+c.lv+"以上"
+ )}
+
+ ${check(
+ rank()>=c.rank,
+ "ギルドランク "+
+ ranks[c.rank][0]+"以上"
+ )}
+
+ ${check(
+ a.gold>=c.gold,
+ "転職費用 "+c.gold+"G"
+ )}
+
+ <h3>転職ボーナス</h3>
+
+ <p>最大HP +${c.hp}</p>
+ <p>最大MP +${c.mp}</p>
+ <p>攻撃力 +${c.atk}</p>
+ <p>防御力 +${c.def}</p>
+ <p>魔力 +${c.mag}</p>
+ <p>運 +${c.luck}</p>
+
+ <button id="jobChange"
+ ${canChange()?"":"disabled"}>
+ ${canChange()?
+ "転職する":"転職条件未達成"}
+ </button>
+
+ </div>`;
+
+ }else{
+
+ html+=`
+ <div class="jobCard jobCenter">
+
+ <div class="jobIcon">👑</div>
+
+ <h2>最上位職到達！</h2>
+
+ <p>
+ あなたは職業の極みに
+ 到達しました。
+ </p>
+
+ </div>`;
+
+ }
+
+ html+=`
+ <div class="jobCard">
+
+ <h2>現在の能力値</h2>
+
+ <p>HP：${h.hp}/${h.maxHp}</p>
+ <p>MP：${h.mp}/${h.maxMp}</p>
+ <p>基礎攻撃力：${h.atk}</p>
+ <p>基礎防御力：${h.def}</p>
+ <p>基礎魔力：${h.mag}</p>
+ <p>運：${h.luck}</p>
+
+ </div>
+
+ <div class="jobCard">
+
+ <h2>転職記録</h2>
+
+ <p>累計転職回数：${j.total}</p>
+
+ <p>
+ 発見した上位職：
+ ${Object.keys(j.discovered).length}
+ </p>
+
+ ${Object.keys(j.discovered)
+ .map(n=>"<p>✨ "+escapeHtml(n)+"</p>")
+ .join("")}
+
+ </div>
+
+ <div class="jobCard">
+
+ <h2>転職について</h2>
+
+ <p>レベルと経験値は引き継ぎます。</p>
+ <p>装備と仲間も引き継ぎます。</p>
+ <p>転職時にHPとMPが全回復します。</p>
+ <p>同じ冒険者は最大2回転職できます。</p>
+ <p>新しい冒険者には転職効果を引き継ぎません。</p>
+
+ </div>
+
+ <button id="jobExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="jobCenter">
+ 異世界転生くじ Ver.9.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ const b=document.getElementById("jobChange");
+ if(b)b.onclick=change;
+
+ document.getElementById("jobExit").onclick=()=>{
+ location.reload();
+ };
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.9.0 転職神殿<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
