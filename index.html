@@ -931,3 +931,384 @@ document.querySelector("footer").innerHTML=
 renderAdv();
 })();
 </script>
+
+<script>
+(()=>{
+const KEY="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+if(!main||!tabs)return;
+
+let d={run:null,clears:{},relics:[],log:""};
+let a=null;
+
+try{
+ const old=JSON.parse(localStorage.getItem(DK));
+ if(old)d={...d,...old};
+}catch(e){}
+
+const maps=[
+ {name:"迷いの森",icon:"🌳",lv:1,max:5,
+ boss:"キングスライム",hp:90,atk:14,
+ reward:100,relic:"森の守護石"},
+ {name:"廃坑の迷宮",icon:"⛏️",lv:5,max:10,
+ boss:"古代ゴーレム",hp:230,atk:28,
+ reward:300,relic:"大地の結晶"},
+ {name:"忘れられた神殿",icon:"🏛️",lv:10,max:15,
+ boss:"堕天使",hp:450,atk:45,
+ reward:700,relic:"天使の羽根"},
+ {name:"魔王城",icon:"🏰",lv:20,max:20,
+ boss:"魔王",hp:900,atk:75,
+ reward:1500,relic:"魔王の心臓"}
+];
+
+const mobs=[
+ ["スライム","ゴブリン","ウルフ"],
+ ["オーク","洞窟蜘蛛","ゴーレム"],
+ ["亡霊騎士","ガーゴイル","リッチ"],
+ ["上級悪魔","黒竜","魔王軍幹部"]
+];
+
+const weapons={
+ "木の剣":3,"鉄の剣":7,"魔法剣":14,
+ "聖剣":25,"神滅剣":45,"伝説の短剣":28
+};
+
+const armors={
+ "布の服":2,"革の鎧":5,"鋼鉄の鎧":10,
+ "竜鱗の鎧":18,"神の鎧":32,"世界樹の衣":35
+};
+
+const css=document.createElement("style");
+css.textContent=`
+#dungeonScreen button{margin:5px 0}
+.dgCard{
+ padding:15px;margin:12px 0;
+ border:1px solid #d9bd7866;
+ border-radius:12px;background:#191629
+}
+.dgIcon{font-size:48px;text-align:center}
+.dgFloor{
+ text-align:center;font-size:24px;
+ color:#d9bd78
+}
+.dgLog{
+ padding:12px;background:#100e1c;
+ border-radius:8px;line-height:1.8
+}
+.dgBar{
+ height:10px;background:#39334c;
+ border-radius:10px;overflow:hidden
+}
+.dgBar div{height:100%}
+.dgGrid{
+ display:grid;grid-template-columns:1fr 1fr;
+ gap:8px
+}
+`;
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="🏰 ダンジョン探索";
+launch.style.width="100%";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="dungeonScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+function persist(){
+ try{
+ localStorage.setItem(DK,JSON.stringify(d));
+ if(a)localStorage.setItem(KEY,JSON.stringify(a));
+ }catch(e){
+ alert("データを保存できませんでした。");
+ }
+}
+
+function open(){
+ try{
+ a=JSON.parse(localStorage.getItem(KEY));
+ }catch(e){a=null}
+ if(!a||!a.hero){
+ alert("先に冒険モードで冒険者を登録してください。");
+ return;
+ }
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("冒険モードの戦闘を終えてください。");
+ return;
+ }
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function exit(){
+ persist();
+ location.reload();
+}
+
+function update(){
+ persist();
+ render();
+}
+
+function start(i){
+ const m=maps[i];
+ if(d.run)return;
+ if(a.hero.lv<m.lv){
+ alert("レベルが足りません。");
+ return;
+ }
+ if(a.hero.hp<=0){
+ alert("宿屋で回復してください。");
+ return;
+ }
+ d.run={map:i,floor:1,enemy:null};
+ d.log=m.name+"に足を踏み入れた。";
+ update();
+}
+
+function gain(xp,gold){
+ const h=a.hero;
+ h.xp+=xp;
+ a.gold+=gold;
+ while(h.xp>=h.lv*50){
+ h.xp-=h.lv*50;
+ h.lv++;
+ h.maxHp+=15;
+ h.maxMp+=5;
+ h.atk+=4;
+ h.def+=2;
+ h.mag+=4;
+ h.luck++;
+ h.hp=h.maxHp;
+ h.mp=h.maxMp;
+ d.log+=" レベルアップ！ Lv."+h.lv;
+ }
+}
+
+function enemy(boss){
+ const r=d.run,m=maps[r.map];
+ const pool=mobs[r.map];
+ const hp=boss?m.hp:
+ 25+r.map*65+r.floor*7;
+ r.enemy={
+ name:boss?m.boss:
+ pool[Math.floor(Math.random()*pool.length)],
+ hp,maxHp:hp,
+ atk:boss?m.atk:7+r.map*13+r.floor,
+ boss
+ };
+ d.log=r.enemy.name+"が現れた！";
+}
+
+function explore(){
+ const r=d.run,h=a.hero;
+ if(!r||r.enemy||h.hp<=0)return;
+ if(r.floor>=maps[r.map].max){
+ enemy(true);
+ update();
+ return;
+ }
+ const skill=h.skill||"";
+ const luck=Math.min(.12,h.luck*.003);
+ const bonus=/鑑定|幸運|探知/.test(skill)?.12:0;
+ const n=Math.random();
+
+ if(n<.15+luck+bonus){
+ const gold=20+r.map*35+r.floor*5;
+ a.gold+=gold;
+ d.log="宝箱を発見！ "+gold+"G獲得！";
+ r.floor++;
+ }else if(n<.25+luck+bonus){
+ const heal=Math.floor(h.maxHp*.3);
+ h.hp=Math.min(h.maxHp,h.hp+heal);
+ h.mp=Math.min(h.maxMp,h.mp+15);
+ d.log="隠し部屋を発見！ HPとMPが回復した。";
+ r.floor++;
+ }else if(n<.38+luck+bonus){
+ const hit=Math.max(1,Math.floor(h.maxHp*.12));
+ h.hp=Math.max(0,h.hp-hit);
+ d.log="罠が発動！ "+hit+"ダメージ！";
+ if(h.hp===0){
+ d.run=null;
+ d.log+=" 探索失敗……。";
+ }else r.floor++;
+ }else{
+ enemy(false);
+ }
+ update();
+}
+
+function attack(magic){
+ const r=d.run,h=a.hero;
+ if(!r||!r.enemy||h.hp<=0)return;
+ const e=r.enemy;
+ if(magic&&h.mp<10)return;
+ if(magic)h.mp-=10;
+
+ let hit=(magic?h.mag:
+ h.atk+(weapons[a.weapon]||0))
+ +Math.floor(Math.random()*8)
+ +d.relics.length*3;
+
+ if(Math.random()<Math.min(.3,h.luck*.015)){
+ hit=Math.floor(hit*1.7);
+ d.log="会心の一撃！ ";
+ }else d.log="";
+
+ e.hp=Math.max(0,e.hp-hit);
+ d.log+=hit+"ダメージを与えた！";
+
+ if(e.hp===0){
+ a.wins=(a.wins||0)+1;
+ d.log+=" "+e.name+"を討伐！";
+ gain(20+r.map*30+r.floor*5,
+ 10+r.map*15+r.floor*2);
+
+ if(e.boss){
+ const m=maps[r.map];
+ const first=!d.clears[r.map];
+ d.clears[r.map]=(d.clears[r.map]||0)+1;
+ const reward=first?m.reward:
+ Math.floor(m.reward/4);
+ a.gold+=reward;
+ d.log+=" ダンジョンクリア！ "+
+ reward+"G獲得！";
+ if(first&&!d.relics.includes(m.relic)){
+ d.relics.push(m.relic);
+ d.log+=" 限定装備「"+m.relic+"」獲得！";
+ }
+ d.run=null;
+ }else{
+ r.enemy=null;
+ r.floor++;
+ }
+ }else{
+ const damage=Math.max(1,e.atk-h.def-
+ (armors[a.armor]||0)+
+ Math.floor(Math.random()*5));
+ h.hp=Math.max(0,h.hp-damage);
+ d.log+=" "+damage+"ダメージを受けた。";
+ if(h.hp===0){
+ d.run=null;
+ d.log+=" 力尽きて探索失敗……。";
+ }
+ }
+ update();
+}
+
+function retreat(){
+ if(!confirm("探索を中断して帰還しますか？"))return;
+ d.run=null;
+ d.log="ダンジョンから帰還した。";
+ update();
+}
+
+function bar(v,max,color){
+ return '<div class="dgBar"><div style="width:'+
+ Math.max(0,Math.min(100,v/max*100))+
+ '%;background:'+color+'"></div></div>';
+}
+
+function render(){
+ const h=a.hero;
+ const r=d.run;
+ let html=`
+ <h1 style="text-align:center;font-size:26px">
+ ダンジョン探索
+ </h1>
+ <div class="dgCard">
+ <strong>Lv.${h.lv} ${h.job}</strong>
+ <p>HP ${h.hp}/${h.maxHp}</p>
+ ${bar(h.hp,h.maxHp,"#65bc83")}
+ <p>MP ${h.mp}/${h.maxMp}</p>
+ ${bar(h.mp,h.maxMp,"#7299e7")}
+ <p>所持金：${a.gold}G</p>
+ </div>
+ <p class="dgLog">${d.log||"冒険の準備をしよう。"}</p>`;
+
+ if(!r){
+ html+=maps.map((m,i)=>`
+ <div class="dgCard">
+ <div class="dgIcon">${m.icon}</div>
+ <h2>${m.name}</h2>
+ <p>必要Lv.${m.lv} ／ 全${m.max}階層</p>
+ <p>ボス：${m.boss}</p>
+ <p>クリア回数：${d.clears[i]||0}</p>
+ <button id="dgStart${i}"
+ ${h.lv<m.lv||h.hp<=0?"disabled":""}>
+ ${h.lv<m.lv?"未解放":"探索開始"}
+ </button>
+ </div>`).join("");
+ }else{
+ const m=maps[r.map];
+ const e=r.enemy;
+ html+=`
+ <div class="dgCard">
+ <div class="dgIcon">${m.icon}</div>
+ <h2>${m.name}</h2>
+ <div class="dgFloor">
+ ${r.floor} / ${m.max} 階層
+ </div>
+ ${bar(r.floor,m.max,"#d9bd78")}
+ ${e?`
+ <div class="dgIcon">${e.boss?"👑":"👹"}</div>
+ <h2>${e.name}</h2>
+ <p>敵HP ${e.hp}/${e.maxHp}</p>
+ ${bar(e.hp,e.maxHp,"#d56872")}
+ <div class="dgGrid">
+ <button id="dgAttack">⚔ 攻撃</button>
+ <button id="dgMagic"
+ ${h.mp<10?"disabled":""}>
+ ✨ 魔法 MP10
+ </button>
+ </div>`:`
+ <button id="dgExplore">
+ ${r.floor===m.max?"ボスに挑む":"探索する"}
+ </button>`}
+ <button id="dgRetreat">探索を中断する</button>
+ </div>`;
+ }
+
+ html+=`
+ <div class="dgCard">
+ <h2>限定装備 ${d.relics.length}/4</h2>
+ <p>1個につきダンジョン内の攻撃力+3</p>
+ ${d.relics.map(x=>"<p>💎 "+x+"</p>").join("")
+ ||"まだ獲得していません。"}
+ </div>
+ <button id="dgExit">メイン画面に戻る</button>
+ <p style="text-align:center;font-size:12px">
+ 異世界転生くじ Ver.4.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const b=document.getElementById(id);
+ if(b)b.onclick=fn;
+ }
+
+ maps.forEach((m,i)=>bind("dgStart"+i,()=>start(i)));
+ bind("dgExplore",explore);
+ bind("dgAttack",()=>attack(false));
+ bind("dgMagic",()=>attack(true));
+ bind("dgRetreat",retreat);
+ bind("dgExit",exit);
+}
+
+const footer=document.querySelector("footer");
+if(footer)footer.innerHTML=
+ "異世界転生くじ Ver.4.0<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+})();
+</script>
