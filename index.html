@@ -5587,3 +5587,551 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const CK="isekai-casino-v14";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+let c=Object.assign({
+ plays:0,
+ wins:0,
+ wagered:0,
+ paid:0,
+ jackpots:0,
+ log:"異世界カジノへようこそ！"
+},read(CK));
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#casinoScreen .casinoCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #b99b55;
+ border-radius:14px;
+ background:#211c35;
+}
+#casinoScreen .casinoCenter{
+ text-align:center;
+}
+#casinoScreen .casinoGold{
+ color:#ffda78;
+}
+#casinoScreen .casinoResult{
+ font-size:44px;
+ text-align:center;
+ padding:20px 0;
+}
+#casinoScreen .casinoGrid{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:8px;
+}
+#casinoScreen .casinoGrid button{
+ padding:12px 4px;
+ font-size:14px;
+}
+#casinoScreen .casinoLog{
+ background:#151225;
+ padding:14px;
+ border-radius:10px;
+ line-height:1.8;
+}
+#casinoScreen .casinoSelected{
+ outline:2px solid #ffda78;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.textContent="🎰 異世界カジノ";
+
+tabs.after(launch);
+
+const screen=document.createElement("section");
+
+screen.id="casinoScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let a=null;
+let mode="slot";
+let bet=10;
+let result="🎰";
+let busy=false;
+
+const bets=[10,50,100,500,1000,5000];
+
+function open(){
+ a=read(AK);
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d.run||b.run){
+ alert("迷宮から帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+}
+
+launch.onclick=open;
+
+function canPlay(){
+ return !busy&&a.gold>=bet;
+}
+
+function settle(mult,message){
+ const payout=bet*mult;
+
+ a.gold=a.gold-bet+payout;
+
+ c.plays++;
+ c.wagered+=bet;
+ c.paid+=payout;
+
+ if(mult>1)c.wins++;
+ if(mult===50)c.jackpots++;
+
+ const net=payout-bet;
+
+ c.log=message+" ";
+
+ if(net>0){
+ c.log+=net+"Gの利益！";
+ }else if(net===0){
+ c.log+="引き分け！";
+ }else{
+ c.log+=Math.abs(net)+"Gを失った。";
+ }
+
+ write(AK,a);
+ write(CK,c);
+
+ busy=false;
+
+ render();
+}
+
+function spin(){
+ if(!canPlay())return;
+
+ busy=true;
+
+ const symbols=[
+ "🍒","🍋","🍇","🔔","💎","👑"
+ ];
+
+ const roll=Math.random()*100;
+
+ let mult=0;
+ let reels=[];
+
+ if(roll<.2){
+ mult=50;
+ reels=["👑","👑","👑"];
+ }
+
+ else if(roll<1){
+ mult=20;
+ reels=["💎","💎","💎"];
+ }
+
+ else if(roll<4){
+ mult=10;
+ reels=["🔔","🔔","🔔"];
+ }
+
+ else if(roll<10){
+ mult=5;
+ reels=["🍇","🍇","🍇"];
+ }
+
+ else if(roll<20){
+ mult=2;
+ reels=["🍒","🍒","🍒"];
+ }
+
+ else if(roll<35){
+ mult=1;
+ reels=["🍋","🍋","🍋"];
+ }
+
+ else{
+ do{
+ reels=Array.from(
+ {length:3},
+ ()=>symbols[
+ Math.floor(Math.random()*symbols.length)
+ ]
+ );
+ }while(
+ reels[0]===reels[1]
+ &&reels[1]===reels[2]
+ );
+ }
+
+ result=reels.join(" ");
+
+ settle(mult,
+ mult===50?
+ "ジャックポット！！":
+ mult>0?
+ mult+"倍の配当！":
+ "残念、ハズレ！"
+ );
+}
+
+function dice(n){
+ if(!canPlay())return;
+
+ busy=true;
+
+ const roll=1+Math.floor(Math.random()*6);
+
+ const faces=["⚀","⚁","⚂","⚃","⚄","⚅"];
+
+ result=faces[roll-1];
+
+ settle(
+ roll===n?5:0,
+ "予想："+n+" / 出目："+roll
+ );
+}
+
+function chest(n){
+ if(!canPlay())return;
+
+ busy=true;
+
+ const roll=Math.random()*100;
+
+ let mult=0;
+
+ if(roll<3)mult=10;
+ else if(roll<10)mult=5;
+ else if(roll<25)mult=2;
+ else if(roll<40)mult=1;
+
+ const boxes=["🧰","🧰","🧰"];
+
+ boxes[n]=mult>1?"💎":
+ mult===1?"🪙":"💨";
+
+ result=boxes.join(" ");
+
+ settle(
+ mult,
+ mult>1?
+ "宝箱から"+mult+"倍の報酬！":
+ mult===1?
+ "賭け金が戻ってきた！":
+ "宝箱は空っぽだった。"
+ );
+}
+
+function render(){
+
+ const profit=c.paid-c.wagered;
+
+ let html=`
+ <h1 class="casinoCenter">
+ 🎰 異世界カジノ
+ </h1>
+
+ <div class="casinoCard casinoCenter">
+
+ <p>所持金</p>
+
+ <h1 class="casinoGold">
+ ${a.gold}G
+ </h1>
+
+ <p>ゲーム内通貨専用施設</p>
+
+ </div>
+
+ <div class="casinoGrid">
+
+ <button id="casinoSlot">
+ 🎰 スロット
+ </button>
+
+ <button id="casinoDice">
+ 🎲 ダイス
+ </button>
+
+ <button id="casinoChest">
+ 🧰 宝箱
+ </button>
+
+ </div>
+
+ <div class="casinoCard">
+
+ <h2 class="casinoCenter">
+ 賭け金を選択
+ </h2>
+
+ <div class="casinoGrid">`;
+
+ bets.forEach((v,i)=>{
+
+ html+=`
+ <button id="casinoBet${i}"
+ class="${bet===v?"casinoSelected":""}"
+ ${a.gold<v?"disabled":""}>
+ ${v}G
+ </button>`;
+
+ });
+
+ html+=`
+ </div>
+
+ <p class="casinoCenter casinoGold">
+ 現在の賭け金：${bet}G
+ </p>
+
+ </div>
+
+ <div class="casinoCard">
+
+ <div class="casinoResult">
+ ${result}
+ </div>
+
+ <p class="casinoLog">
+ ${c.log}
+ </p>`;
+
+ if(mode==="slot"){
+
+ html+=`
+ <h2 class="casinoCenter">
+ 🎰 スロット
+ </h2>
+
+ <p>絵柄が3つ揃うと配当獲得！</p>
+
+ <p>👑 👑 👑：50倍</p>
+ <p>💎 💎 💎：20倍</p>
+ <p>🔔 🔔 🔔：10倍</p>
+ <p>🍇 🍇 🍇：5倍</p>
+ <p>🍒 🍒 🍒：2倍</p>
+ <p>🍋 🍋 🍋：1倍</p>
+
+ <button id="casinoSpin"
+ ${canPlay()?"":"disabled"}>
+ スロットを回す ${bet}G
+ </button>`;
+
+ }
+
+ if(mode==="dice"){
+
+ html+=`
+ <h2 class="casinoCenter">
+ 🎲 ダイス
+ </h2>
+
+ <p>出る数字を予想しよう。</p>
+
+ <p>的中すると5倍の配当！</p>
+
+ <div class="casinoGrid">`;
+
+ for(let i=1;i<=6;i++){
+
+ html+=`
+ <button id="casinoDice${i}"
+ ${canPlay()?"":"disabled"}>
+ ${i}
+ </button>`;
+
+ }
+
+ html+="</div>";
+
+ }
+
+ if(mode==="chest"){
+
+ html+=`
+ <h2 class="casinoCenter">
+ 🧰 宝箱くじ
+ </h2>
+
+ <p>好きな宝箱を1つ選ぼう。</p>
+
+ <p>どの箱も当選確率は同じです。</p>
+
+ <div class="casinoGrid">`;
+
+ for(let i=0;i<3;i++){
+
+ html+=`
+ <button id="casinoBox${i}"
+ ${canPlay()?"":"disabled"}>
+ 🧰<br>宝箱${i+1}
+ </button>`;
+
+ }
+
+ html+="</div>";
+
+ }
+
+ html+=`
+ </div>
+
+ <div class="casinoCard">
+
+ <h2>📊 カジノ記録</h2>
+
+ <p>プレイ回数：${c.plays}</p>
+
+ <p>勝利回数：${c.wins}</p>
+
+ <p>
+ 勝率：
+ ${c.plays?
+ (c.wins/c.plays*100).toFixed(1):
+ 0}%
+ </p>
+
+ <p>累計賭け金：${c.wagered}G</p>
+
+ <p>累計配当：${c.paid}G</p>
+
+ <p>
+ 収支：
+ ${profit>=0?"+":""}${profit}G
+ </p>
+
+ <p>
+ ジャックポット：${c.jackpots}回
+ </p>
+
+ </div>
+
+ <div class="casinoCard">
+
+ <h2>ゲームのルール</h2>
+
+ <p>配当には賭け金の返還分を含みます。</p>
+
+ <p>スロットの平均還元率：83%</p>
+
+ <p>ダイスの平均還元率：約83.3%</p>
+
+ <p>宝箱の平均還元率：110%</p>
+
+ <p>現金の購入・換金はできません。</p>
+
+ </div>
+
+ <button id="casinoExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="casinoCenter">
+ 異世界転生くじ Ver.14.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const el=document.getElementById(id);
+ if(el)el.onclick=fn;
+ }
+
+ bind("casinoSlot",()=>{
+ mode="slot";
+ result="🎰";
+ render();
+ });
+
+ bind("casinoDice",()=>{
+ mode="dice";
+ result="🎲";
+ render();
+ });
+
+ bind("casinoChest",()=>{
+ mode="chest";
+ result="🧰 🧰 🧰";
+ render();
+ });
+
+ bets.forEach((v,i)=>{
+ bind("casinoBet"+i,()=>{
+ bet=v;
+ render();
+ });
+ });
+
+ bind("casinoSpin",spin);
+
+ for(let i=1;i<=6;i++){
+ bind("casinoDice"+i,()=>dice(i));
+ }
+
+ for(let i=0;i<3;i++){
+ bind("casinoBox"+i,()=>chest(i));
+ }
+
+ bind("casinoExit",()=>{
+ location.reload();
+ });
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.14.0 異世界カジノ<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
