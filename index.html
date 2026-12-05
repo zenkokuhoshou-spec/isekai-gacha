@@ -2060,3 +2060,477 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const GK="isekai-guild-v7";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k));
+ }catch(e){return null}
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+let g=Object.assign({
+ points:0,
+ completed:0,
+ active:null,
+ dailyDate:"",
+ log:"冒険者ギルドへようこそ！"
+},read(GK)||{});
+
+const ranks=[
+ ["F",0],
+ ["E",100],
+ ["D",300],
+ ["C",700],
+ ["B",1500],
+ ["A",3000],
+ ["S",6000],
+ ["SS",12000],
+ ["SSS",25000]
+];
+
+const quests=[
+ ["初心者の討伐依頼",0,"wins",3,100,50],
+ ["魔物討伐依頼",0,"wins",10,300,100],
+ ["迷宮調査依頼",1,"clears",1,500,200],
+ ["熟練者の討伐依頼",2,"wins",25,800,350],
+ ["迷宮攻略依頼",3,"clears",3,1800,700],
+ ["上級魔物討伐",4,"wins",50,3000,1200],
+ ["王国からの特別依頼",5,"clears",5,6000,2500],
+ ["英雄への試練",6,"wins",100,10000,4000],
+ ["伝説の冒険者",7,"clears",10,20000,7000],
+ ["世界の守護者",8,"wins",200,40000,10000]
+];
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#guildScreen .guildCard{
+ padding:15px;
+ margin:12px 0;
+ border:1px solid #82749b;
+ border-radius:12px;
+ background:#211c35;
+}
+#guildScreen .guildRank{
+ font-size:64px;
+ color:#ffda78;
+ font-weight:bold;
+ text-align:center;
+}
+#guildScreen .guildCenter{
+ text-align:center;
+}
+#guildScreen .guildBar{
+ height:12px;
+ border-radius:8px;
+ background:#151225;
+ overflow:hidden;
+ margin:10px 0;
+}
+#guildScreen .guildFill{
+ height:100%;
+ background:linear-gradient(
+ 90deg,#9370db,#ffda78
+ );
+}
+#guildScreen .guildReward{
+ color:#ffda78;
+}
+#guildScreen .guildLog{
+ background:#151225;
+ padding:12px;
+ border-radius:8px;
+ line-height:1.8;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="📜 冒険者ギルド";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="guildScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+let a=null;
+
+function rankIndex(){
+ let r=0;
+ ranks.forEach((v,i)=>{
+ if(g.points>=v[1])r=i;
+ });
+ return r;
+}
+
+function today(){
+ const t=new Date();
+ return t.getFullYear()+"-"+
+ (t.getMonth()+1)+"-"+t.getDate();
+}
+
+function count(type){
+ if(type==="wins"){
+ const adv=read(AK);
+ return Number(adv?.wins)||0;
+ }
+
+ const d=read(DK);
+
+ return Object.values(d?.clears||{})
+ .reduce((sum,v)=>{
+ return sum+(Number(v)||0);
+ },0);
+}
+
+function saveGuild(){
+ write(GK,g);
+}
+
+function open(){
+ a=read(AK);
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてから来てください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function accept(i){
+ if(g.active){
+ alert("すでに依頼を受注しています。");
+ return;
+ }
+
+ const q=quests[i];
+
+ if(rankIndex()<q[1])return;
+
+ g.active={
+ name:q[0],
+ type:q[2],
+ target:q[3],
+ gold:q[4],
+ points:q[5],
+ start:count(q[2]),
+ daily:false
+ };
+
+ g.log=q[0]+"を受注しました！";
+
+ saveGuild();
+ render();
+}
+
+function daily(){
+ if(g.active)return;
+
+ if(g.dailyDate===today()){
+ alert("本日の依頼は達成済みです。");
+ return;
+ }
+
+ g.active={
+ name:"本日の討伐依頼",
+ type:"wins",
+ target:5,
+ gold:250,
+ points:100,
+ start:count("wins"),
+ daily:true
+ };
+
+ g.log="デイリークエストを受注しました！";
+
+ saveGuild();
+ render();
+}
+
+function progress(){
+ if(!g.active)return 0;
+
+ return Math.max(
+ 0,
+ count(g.active.type)-g.active.start
+ );
+}
+
+function claim(){
+ const q=g.active;
+
+ if(!q||progress()<q.target)return;
+
+ a=read(AK);
+
+ if(!a||!a.hero)return;
+
+ const old=rankIndex();
+
+ a.gold=(Number(a.gold)||0)+q.gold;
+ g.points+=q.points;
+ g.completed++;
+
+ if(q.daily)g.dailyDate=today();
+
+ g.log=q.name+"を達成！ "+
+ q.gold+"Gと"+
+ q.points+"GPを獲得しました！";
+
+ g.active=null;
+
+ const next=rankIndex();
+
+ if(next>old){
+ g.log+=" おめでとうございます！ "+
+ ranks[next][0]+"ランクに昇格しました！";
+ }
+
+ write(AK,a);
+ saveGuild();
+ render();
+}
+
+function cancel(){
+ if(!g.active)return;
+
+ if(!confirm("依頼を破棄しますか？"))return;
+
+ g.active=null;
+ g.log="依頼を破棄しました。";
+
+ saveGuild();
+ render();
+}
+
+function render(){
+ a=read(AK);
+
+ const r=rankIndex();
+ const rank=ranks[r][0];
+ const next=ranks[r+1];
+
+ const percent=next?
+ Math.min(100,
+ (g.points-ranks[r][1])/
+ (next[1]-ranks[r][1])*100
+ ):100;
+
+ let html=`
+ <h1 class="guildCenter">
+ 冒険者ギルド
+ </h1>
+
+ <div class="guildCard guildCenter">
+
+ <p>冒険者ランク</p>
+
+ <div class="guildRank">
+ ${rank}
+ </div>
+
+ <p>${g.points} GP</p>
+
+ <div class="guildBar">
+ <div class="guildFill"
+ style="width:${percent}%">
+ </div>
+ </div>
+
+ <p>
+ ${next?
+ "次のランクまで "+(next[1]-g.points)+" GP":
+ "最高ランク到達！"}
+ </p>
+
+ <p>依頼達成数：${g.completed}</p>
+ <p>所持金：${a.gold}G</p>
+
+ </div>
+
+ <p class="guildLog">${g.log}</p>
+ `;
+
+ if(g.active){
+
+ const q=g.active;
+ const p=Math.min(progress(),q.target);
+
+ html+=`
+ <div class="guildCard">
+
+ <h2>受注中の依頼</h2>
+
+ <h3>${q.name}</h3>
+
+ <p>
+ ${q.type==="wins"?
+ "魔物討伐":"ダンジョン攻略"}
+ ：${p}/${q.target}
+ </p>
+
+ <div class="guildBar">
+ <div class="guildFill"
+ style="width:${p/q.target*100}%">
+ </div>
+ </div>
+
+ <p class="guildReward">
+ 報酬：${q.gold}G / ${q.points}GP
+ </p>
+
+ <button id="guildClaim"
+ ${p<q.target?"disabled":""}>
+ ${p>=q.target?
+ "報酬を受け取る":"依頼進行中"}
+ </button>
+
+ <button id="guildCancel">
+ 依頼を破棄する
+ </button>
+
+ </div>`;
+
+ }else{
+
+ html+=`
+ <div class="guildCard">
+
+ <h2>☀️ デイリークエスト</h2>
+
+ <p>魔物を5体討伐する</p>
+
+ <p class="guildReward">
+ 報酬：250G / 100GP
+ </p>
+
+ <button id="guildDaily"
+ ${g.dailyDate===today()?"disabled":""}>
+ ${g.dailyDate===today()?
+ "本日達成済み":"依頼を受注する"}
+ </button>
+
+ </div>
+
+ <h2>📜 依頼掲示板</h2>`;
+
+ quests.forEach((q,i)=>{
+
+ const locked=r<q[1];
+
+ html+=`
+ <div class="guildCard">
+
+ <h3>
+ ${locked?"🔒":"📜"} ${q[0]}
+ </h3>
+
+ <p>
+ 必要ランク：${ranks[q[1]][0]}
+ </p>
+
+ <p>
+ ${q[2]==="wins"?
+ "魔物を"+q[3]+"体討伐":
+ "ダンジョンを"+q[3]+"回攻略"}
+ </p>
+
+ <p class="guildReward">
+ 報酬：${q[4]}G / ${q[5]}GP
+ </p>
+
+ <button id="guildQuest${i}"
+ ${locked?"disabled":""}>
+ ${locked?"ランク不足":"依頼を受注する"}
+ </button>
+
+ </div>`;
+
+ });
+
+ }
+
+ html+=`
+ <div class="guildCard">
+ <h2>ギルドの規則</h2>
+ <p>依頼は同時に1件まで。</p>
+ <p>受注後の討伐・攻略が対象です。</p>
+ <p>達成後はギルドで報酬を受け取ってください。</p>
+ <p>GPを集めると自動で昇格します。</p>
+ </div>
+
+ <button id="guildExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="guildCenter">
+ 異世界転生くじ Ver.7.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const b=document.getElementById(id);
+ if(b)b.onclick=fn;
+ }
+
+ bind("guildDaily",daily);
+ bind("guildClaim",claim);
+ bind("guildCancel",cancel);
+
+ quests.forEach((q,i)=>{
+ bind("guildQuest"+i,()=>accept(i));
+ });
+
+ bind("guildExit",()=>{
+ saveGuild();
+ location.reload();
+ });
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.7.0 冒険者ギルド<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
