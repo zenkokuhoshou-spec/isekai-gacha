@@ -7288,3 +7288,653 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+if(document.getElementById("homeV17"))return;
+
+const original=Array.from(main.children);
+
+const buttons=Array.from(
+ main.querySelectorAll("button")
+);
+
+const gacha=document.getElementById(
+ "gachaScreen"
+);
+
+const adventure=document.getElementById(
+ "advScreen"
+);
+
+const footer=document.querySelector("footer");
+
+const groups=[
+ ["冒険",[
+ ["🔮","転生くじ","tabGacha",""],
+ ["⚔️","冒険","tabAdventure",""],
+ ["🏰","ダンジョン","","ダンジョン探索"],
+ ["🌑","禁忌の迷宮","","禁忌の迷宮"],
+ ["📜","ギルド","","冒険者ギルド"]
+ ]],
+
+ ["育成・強化",[
+ ["🐉","魔物育成","","魔物"],
+ ["⚒️","装備強化","","装備ショップ"],
+ ["⚗️","錬金術","","錬金術工房"],
+ ["⛩️","転職神殿","","転職神殿"],
+ ["🌳","スキルツリー","","スキルツリー"],
+ ["🌌","再転生","","再転生の祭壇"]
+ ]],
+
+ ["街・施設",[
+ ["🎰","カジノ","","異世界カジノ"],
+ ["🐪","行商人","","旅の行商人"],
+ ["🏰","領地経営","","領地経営"]
+ ]],
+
+ ["冒険の記録",[
+ ["🏆","実績・冒険記録","","実績・冒険記録"]
+ ]]
+];
+
+const css=document.createElement("style");
+
+css.textContent=`
+body{
+ background:
+ radial-gradient(
+ ellipse at top,
+ #302547 0%,
+ #141222 55%
+ );
+ min-height:100vh;
+}
+
+#homeV17{
+ color:#f5f0ff;
+ padding:8px 0 24px;
+}
+
+#homeV17 .homeTitle{
+ text-align:center;
+ padding:24px 4px;
+}
+
+#homeV17 .homeEnglish{
+ font-size:11px;
+ letter-spacing:4px;
+ color:#b9a5d9;
+}
+
+#homeV17 .homeTitle h1{
+ font-size:clamp(26px,7vw,42px);
+ color:#ffda78;
+ margin:10px 0;
+ letter-spacing:2px;
+ text-shadow:0 2px 12px #98712e66;
+}
+
+#homeV17 .homeSubtitle{
+ font-size:14px;
+ color:#d3c3e9;
+ letter-spacing:3px;
+}
+
+#homeV17 .homeCard{
+ padding:16px;
+ margin:12px 0 20px;
+ background:
+ linear-gradient(145deg,#302744,#211c35);
+ border:1px solid #69577e;
+ border-radius:16px;
+ box-shadow:0 4px 16px #0003;
+}
+
+#homeV17 .homeHero{
+ display:flex;
+ align-items:center;
+ gap:14px;
+}
+
+#homeV17 .homeAvatar{
+ width:64px;
+ height:64px;
+ flex-shrink:0;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ font-size:36px;
+ background:#141222;
+ border:1px solid #aa8fc8;
+ border-radius:14px;
+}
+
+#homeV17 .homeGold{
+ color:#ffda78;
+}
+
+#homeV17 .homeSmall{
+ font-size:12px;
+ color:#c4b7d7;
+}
+
+#homeV17 .homeBar{
+ height:9px;
+ background:#141222;
+ border-radius:8px;
+ overflow:hidden;
+ margin:5px 0 12px;
+}
+
+#homeV17 .homeHP{
+ height:100%;
+ background:
+ linear-gradient(90deg,#43895b,#a0e0a2);
+}
+
+#homeV17 .homeMP{
+ height:100%;
+ background:
+ linear-gradient(90deg,#486dbb,#a0baff);
+}
+
+#homeV17 .homeGrid{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:8px;
+ margin-bottom:24px;
+}
+
+#homeV17 .homeMenu{
+ width:100%;
+ min-width:0;
+ min-height:96px;
+ margin:0;
+ padding:12px 3px;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:7px;
+ border:1px solid #69577e;
+ border-radius:13px;
+ color:#f5f0ff;
+ background:
+ linear-gradient(145deg,#332a48,#211c35);
+ box-shadow:0 3px 8px #0003;
+ font-size:12px;
+ line-height:1.4;
+}
+
+#homeV17 .homeMenu:active{
+ transform:scale(.96);
+ border-color:#ffda78;
+}
+
+#homeV17 .homeMenu:disabled{
+ opacity:.4;
+}
+
+#homeV17 .homeMenuIcon{
+ font-size:32px;
+ line-height:1.3;
+}
+
+#homeV17 .homeHeading{
+ font-size:15px;
+ color:#ffda78;
+ border-left:3px solid #c7a45d;
+ padding-left:10px;
+ margin:22px 0 12px;
+ letter-spacing:2px;
+}
+
+#homeV17 .homeNotice{
+ background:#302744;
+ border:1px solid #69577e;
+ border-radius:12px;
+ padding:12px;
+ font-size:13px;
+ line-height:1.8;
+}
+
+#homeV17 .homeVersion{
+ text-align:center;
+ font-size:11px;
+ color:#a99cbd;
+ margin-top:24px;
+}
+
+#homeBackV17{
+ position:fixed;
+ bottom:calc(12px + env(safe-area-inset-bottom));
+ right:12px;
+ z-index:1000;
+ width:auto;
+ margin:0;
+ padding:12px 18px;
+ border-radius:30px;
+ border:1px solid #d2b477;
+ background:#302744;
+ color:#ffda78;
+ box-shadow:0 4px 16px #0007;
+ font-size:13px;
+}
+
+@media(min-width:700px){
+ #homeV17 .homeGrid{
+ grid-template-columns:
+ repeat(4,minmax(0,1fr));
+ }
+}
+`;
+
+document.head.appendChild(css);
+
+const home=document.createElement("section");
+
+home.id="homeV17";
+
+main.appendChild(home);
+
+const back=document.createElement("button");
+
+back.id="homeBackV17";
+back.textContent="⌂ ホーム";
+back.style.display="none";
+
+document.body.appendChild(back);
+
+function esc(v){
+ return String(v??"").replace(
+ /[&<>"']/g,
+ ch=>({
+ "&":"&amp;",
+ "<":"&lt;",
+ ">":"&gt;",
+ '"':"&quot;",
+ "'":"&#39;"
+ })[ch]
+ );
+}
+
+function nameOf(v){
+ if(typeof v==="object"&&v){
+ return v.name||"不明";
+ }
+
+ return v||"未登録";
+}
+
+function percent(v,max){
+ if(!max)return 0;
+
+ return Math.max(
+ 0,
+ Math.min(100,v/max*100)
+ );
+}
+
+function findButton(item){
+
+ if(item[2]){
+ return document.getElementById(
+ item[2]
+ );
+ }
+
+ return buttons.find(btn=>
+ btn.textContent.includes(item[3])
+ &&btn.parentElement===main
+ )||null;
+}
+
+function hideOriginal(){
+
+ original.forEach(n=>{
+
+ if(n.tagName==="SCRIPT")return;
+
+ n.style.display="none";
+
+ });
+
+}
+
+function showHome(){
+
+ hideOriginal();
+
+ home.style.display="block";
+ back.style.display="none";
+
+ render();
+
+ window.scrollTo(0,0);
+}
+
+function openItem(item){
+
+ const btn=findButton(item);
+
+ if(!btn){
+ alert("この施設はまだ利用できません。");
+ return;
+ }
+
+ const a=read(AK);
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(b.run&&item[3]!=="禁忌の迷宮"){
+ alert("禁忌の迷宮から帰還してください。");
+ return;
+ }
+
+ if(d.run&&item[3]!=="ダンジョン探索"){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0
+ &&a.hero&&a.hero.hp>0
+ &&item[2]!=="tabAdventure"){
+ alert("先に戦闘を終えてください。");
+ return;
+ }
+
+ home.style.display="none";
+
+ if(item[2]){
+
+ hideOriginal();
+
+ if(item[2]==="tabGacha"&&gacha){
+ gacha.style.display="block";
+ }
+
+ if(item[2]==="tabAdventure"&&adventure){
+ adventure.style.display="block";
+ }
+
+ }
+
+ btn.click();
+
+ if(!item[2]){
+
+ const visible=Array.from(
+ main.children
+ ).some(n=>
+ n!==home
+ &&n.tagName==="SECTION"
+ &&getComputedStyle(n).display!=="none"
+ );
+
+ if(!visible){
+ showHome();
+ return;
+ }
+
+ }
+
+ back.style.display="block";
+
+ window.scrollTo(0,0);
+}
+
+back.onclick=()=>{
+
+ const a=read(AK);
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(d.run||b.run){
+ alert("迷宮から帰還してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0
+ &&a.hero&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ location.reload();
+
+};
+
+function render(){
+
+ const a=read(AK);
+ const h=a.hero;
+ const p=read("isekai-pets-v5");
+ const r=read("isekai-rebirth-v13");
+ const t=read("isekai-achievements-v12");
+
+ let html=`
+ <div class="homeTitle">
+
+ <div class="homeEnglish">
+ ISEKAI ADVENTURE
+ </div>
+
+ <h1>異世界転生くじ</h1>
+
+ <div class="homeSubtitle">
+ ― 運命の冒険者 ―
+ </div>
+
+ </div>`;
+
+ if(h){
+
+ html+=`
+ <div class="homeCard">
+
+ <div class="homeHero">
+
+ <div class="homeAvatar">
+ ⚔️
+ </div>
+
+ <div>
+
+ <strong>
+ 冒険者 Lv.${esc(h.lv)}
+ </strong>
+
+ <p class="homeSmall">
+ ${esc(nameOf(h.race))}
+ ／
+ ${esc(nameOf(h.job))}
+ </p>
+
+ <p class="homeGold">
+ 🪙 ${Number(a.gold||0)
+ .toLocaleString()} G
+ </p>
+
+ </div>
+
+ </div>
+
+ <div class="homeSmall">
+ HP ${esc(h.hp)} / ${esc(h.maxHp)}
+ </div>
+
+ <div class="homeBar">
+ <div class="homeHP"
+ style="width:${percent(h.hp,h.maxHp)}%">
+ </div>
+ </div>
+
+ <div class="homeSmall">
+ MP ${esc(h.mp)} / ${esc(h.maxMp)}
+ </div>
+
+ <div class="homeBar">
+ <div class="homeMP"
+ style="width:${percent(h.mp,h.maxMp)}%">
+ </div>
+ </div>
+
+ <div class="homeSmall">
+ 討伐数：${Number(a.wins)||0}体
+ ／
+ 仲間：${Object.keys(p.owned||{}).length}種
+ ／
+ 再転生：${Number(r.count)||0}回
+ </div>
+
+ </div>`;
+
+ }else{
+
+ html+=`
+ <div class="homeCard">
+
+ <h2>新たな冒険へ</h2>
+
+ <p>
+ まずは転生くじを引いて、
+ あなただけの冒険者を作ろう！
+ </p>
+
+ </div>`;
+
+ }
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(d.run||b.run||
+ (a.enemy&&a.enemy.hp>0&&h&&h.hp>0)){
+
+ html+=`
+ <div class="homeNotice">
+ ⚠️ 進行中の戦闘・探索があります。
+ 該当する施設から再開してください。
+ </div>`;
+
+ }
+
+ groups.forEach((group,gi)=>{
+
+ html+=`
+ <h2 class="homeHeading">
+ ${group[0]}
+ </h2>
+
+ <div class="homeGrid">`;
+
+ group[1].forEach((item,i)=>{
+
+ const available=!!findButton(item);
+
+ html+=`
+ <button class="homeMenu"
+ id="homeMenu${gi}_${i}"
+ ${available?"":"disabled"}>
+
+ <span class="homeMenuIcon">
+ ${item[0]}
+ </span>
+
+ <span>${item[1]}</span>
+
+ </button>`;
+
+ });
+
+ html+="</div>";
+
+ });
+
+ html+=`
+ <div class="homeNotice">
+
+ <strong>冒険者へのお知らせ</strong>
+
+ <p>
+ 実績達成数：
+ ${Object.keys(t.unlocked||{})
+ .filter(k=>t.unlocked[k]).length}/30
+ </p>
+
+ <p>
+ 旅の行商人では毎日報酬を
+ 受け取ることができます。
+ </p>
+
+ <p>
+ 領地を建設すると、
+ オフライン中も資源が貯まります。
+ </p>
+
+ </div>
+
+ <div class="homeVersion">
+
+ 異世界転生くじ
+ Ver.17.0
+
+ <p>
+ 完全無料・課金なし
+ </p>
+
+ <p>
+ セーブデータは端末の
+ ブラウザに保存されます。
+ </p>
+
+ </div>`;
+
+ home.innerHTML=html;
+
+ groups.forEach((group,gi)=>{
+
+ group[1].forEach((item,i)=>{
+
+ const btn=document.getElementById(
+ "homeMenu"+gi+"_"+i
+ );
+
+ if(btn){
+ btn.onclick=()=>openItem(item);
+ }
+
+ });
+
+ });
+
+}
+
+if(footer){
+
+ footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.17.0 ホーム画面リニューアル<br>"+
+ "完全無料・課金なし";
+
+}
+
+showHome();
+
+})();
+</script>
