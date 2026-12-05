@@ -2534,3 +2534,585 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const CK="isekai-craft-v8";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k));
+ }catch(e){return null}
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const materials=[
+ ["魔物の欠片","N","🪨",40,5],
+ ["魔力の粉","N","✨",25,10],
+ ["魔獣の牙","R","🦷",15,25],
+ ["魔力結晶","SR","💎",10,60],
+ ["古代の鉱石","SR","⛏️",6,100],
+ ["星の雫","SSR","🌟",3,300],
+ ["神秘の核","UR","🔮",1,1000]
+];
+
+const recipes=[
+ {
+ name:"下級回復薬",
+ icon:"🧪",
+ desc:"HPを50回復",
+ need:[[0,3],[1,1]],
+ type:"hp",
+ value:50
+ },
+ {
+ name:"上級回復薬",
+ icon:"🍷",
+ desc:"HPを全回復",
+ need:[[0,5],[3,2]],
+ type:"hp",
+ value:999999
+ },
+ {
+ name:"魔力回復薬",
+ icon:"💧",
+ desc:"MPを50回復",
+ need:[[1,4],[3,1]],
+ type:"mp",
+ value:50
+ },
+ {
+ name:"生命の秘薬",
+ icon:"❤️",
+ desc:"最大HPを永久に10増加",
+ need:[[2,5],[4,2],[5,1]],
+ type:"maxHp",
+ value:10
+ },
+ {
+ name:"剛力の秘薬",
+ icon:"💪",
+ desc:"攻撃力を永久に3増加",
+ need:[[2,5],[4,3]],
+ type:"atk",
+ value:3
+ },
+ {
+ name:"守護の秘薬",
+ icon:"🛡️",
+ desc:"防御力を永久に2増加",
+ need:[[0,10],[4,3]],
+ type:"def",
+ value:2
+ },
+ {
+ name:"魔導の秘薬",
+ icon:"🪄",
+ desc:"魔力を永久に3増加",
+ need:[[1,10],[3,5]],
+ type:"mag",
+ value:3
+ },
+ {
+ name:"神秘の霊薬",
+ icon:"🔮",
+ desc:"攻撃・防御・魔力を5増加",
+ need:[[3,5],[5,3],[6,1]],
+ type:"all",
+ value:5
+ }
+];
+
+let c=Object.assign({
+ materials:{},
+ items:{},
+ discovered:{},
+ crafted:0,
+ collected:0,
+ log:"素材を集めて錬金術に挑戦しよう。"
+},read(CK)||{});
+
+function save(){
+ write(CK,c);
+}
+
+function drop(){
+ let roll=Math.random()*100;
+ let i=0;
+
+ for(let j=0;j<materials.length;j++){
+ roll-=materials[j][3];
+ if(roll<0){
+ i=j;
+ break;
+ }
+ }
+
+ c.materials[i]=(c.materials[i]||0)+1;
+ c.discovered[i]=true;
+ c.collected++;
+ c.log=materials[i][0]+"を獲得しました！";
+
+ save();
+
+ const toast=document.createElement("div");
+
+ toast.textContent=
+ materials[i][2]+" "+
+ materials[i][0]+"を獲得！";
+
+ toast.style.cssText=`
+ position:fixed;
+ bottom:80px;
+ left:50%;
+ transform:translateX(-50%);
+ background:#211c35;
+ color:#ffda78;
+ padding:14px 20px;
+ border:1px solid #ffda78;
+ border-radius:12px;
+ z-index:9999;
+ pointer-events:none;
+ white-space:nowrap;
+ `;
+
+ document.body.appendChild(toast);
+
+ setTimeout(()=>toast.remove(),2200);
+}
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");
+
+ if(!b)return;
+
+ if(![
+ "advAttack",
+ "advMagic",
+ "dgAttack",
+ "dgMagic"
+ ].includes(b.id))return;
+
+ const before=Number(read(AK)?.wins)||0;
+
+ setTimeout(()=>{
+ const after=Number(read(AK)?.wins)||0;
+
+ for(let i=before;i<after;i++){
+ drop();
+ }
+ },0);
+
+},true);
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#craftScreen .craftCard{
+ padding:15px;
+ margin:12px 0;
+ border:1px solid #82749b;
+ border-radius:12px;
+ background:#211c35;
+}
+#craftScreen .craftIcon{
+ font-size:40px;
+ text-align:center;
+}
+#craftScreen .craftGold{
+ color:#ffda78;
+}
+#craftScreen .craftGrid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+#craftScreen .craftLog{
+ background:#151225;
+ padding:12px;
+ border-radius:8px;
+ line-height:1.8;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="⚗️ 錬金術工房";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="craftScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+let a=null;
+let mode="materials";
+
+function open(){
+ a=read(AK);
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function sell(i){
+ if(!(c.materials[i]>0))return;
+
+ c.materials[i]--;
+ a.gold=(Number(a.gold)||0)+materials[i][4];
+
+ c.log=materials[i][0]+"を"+
+ materials[i][4]+"Gで売却しました。";
+
+ write(AK,a);
+ save();
+ render();
+}
+
+function canCraft(i){
+ return recipes[i].need.every(
+ n=>(c.materials[n[0]]||0)>=n[1]
+ );
+}
+
+function craft(i){
+ if(!canCraft(i))return;
+
+ const r=recipes[i];
+
+ r.need.forEach(n=>{
+ c.materials[n[0]]-=n[1];
+ });
+
+ c.items[i]=(c.items[i]||0)+1;
+ c.crafted++;
+
+ c.log=r.name+"の合成に成功しました！";
+
+ save();
+ render();
+}
+
+function use(i){
+ if(!(c.items[i]>0))return;
+
+ const r=recipes[i];
+ const h=a.hero;
+
+ if(r.type==="hp"){
+ if(h.hp>=h.maxHp){
+ alert("HPは満タンです。");
+ return;
+ }
+ h.hp=Math.min(h.maxHp,h.hp+r.value);
+ }
+
+ else if(r.type==="mp"){
+ if(h.mp>=h.maxMp){
+ alert("MPは満タンです。");
+ return;
+ }
+ h.mp=Math.min(h.maxMp,h.mp+r.value);
+ }
+
+ else if(r.type==="maxHp"){
+ h.maxHp+=r.value;
+ h.hp+=r.value;
+ }
+
+ else if(r.type==="all"){
+ h.atk+=r.value;
+ h.def+=r.value;
+ h.mag+=r.value;
+ }
+
+ else{
+ h[r.type]+=r.value;
+ }
+
+ c.items[i]--;
+
+ c.log=r.name+"を使用しました！";
+
+ write(AK,a);
+ save();
+ render();
+}
+
+function render(){
+
+ let html=`
+ <h1 style="text-align:center">
+ ⚗️ 錬金術工房
+ </h1>
+
+ <div class="craftCard">
+
+ <p class="craftGold">
+ 所持金：${a.gold}G
+ </p>
+
+ <p>素材収集数：${c.collected}</p>
+
+ <p>合成成功数：${c.crafted}</p>
+
+ <p>
+ 素材図鑑：
+ ${Object.keys(c.discovered).length}
+ /${materials.length}
+ </p>
+
+ </div>
+
+ <p class="craftLog">${c.log}</p>
+
+ <div class="craftGrid">
+ <button id="craftMaterials">
+ 📦 素材一覧
+ </button>
+
+ <button id="craftRecipes">
+ ⚗️ アイテム合成
+ </button>
+
+ <button id="craftItems">
+ 🧪 所持アイテム
+ </button>
+
+ <button id="craftBook">
+ 📖 素材図鑑
+ </button>
+ </div>
+ `;
+
+ if(mode==="materials"){
+
+ materials.forEach((m,i)=>{
+
+ const n=c.materials[i]||0;
+
+ html+=`
+ <div class="craftCard ${m[1]}">
+
+ <div class="craftIcon">
+ ${m[2]}
+ </div>
+
+ <h2>${m[0]}</h2>
+
+ <p>レア度：${m[1]}</p>
+
+ <p>所持数：${n}</p>
+
+ <button id="craftSell${i}"
+ ${n===0?"disabled":""}>
+ 1個売却 ${m[4]}G
+ </button>
+
+ </div>`;
+ });
+
+ }
+
+ if(mode==="recipes"){
+
+ recipes.forEach((r,i)=>{
+
+ html+=`
+ <div class="craftCard">
+
+ <div class="craftIcon">
+ ${r.icon}
+ </div>
+
+ <h2>${r.name}</h2>
+
+ <p>${r.desc}</p>
+
+ <h3>必要素材</h3>
+ `;
+
+ r.need.forEach(n=>{
+
+ const own=c.materials[n[0]]||0;
+
+ html+=`
+ <p>
+ ${own>=n[1]?"✅":"❌"}
+ ${materials[n[0]][0]}
+ ${own}/${n[1]}
+ </p>`;
+ });
+
+ html+=`
+ <button id="craftMake${i}"
+ ${canCraft(i)?"":"disabled"}>
+ 合成する
+ </button>
+
+ </div>`;
+ });
+
+ }
+
+ if(mode==="items"){
+
+ html+=`
+ <div class="craftCard">
+ <p>HP：${a.hero.hp}/${a.hero.maxHp}</p>
+ <p>MP：${a.hero.mp}/${a.hero.maxMp}</p>
+ <p>基礎攻撃力：${a.hero.atk}</p>
+ <p>基礎防御力：${a.hero.def}</p>
+ <p>基礎魔力：${a.hero.mag}</p>
+ </div>`;
+
+ recipes.forEach((r,i)=>{
+
+ const n=c.items[i]||0;
+
+ html+=`
+ <div class="craftCard">
+
+ <div class="craftIcon">
+ ${r.icon}
+ </div>
+
+ <h2>${r.name}</h2>
+
+ <p>${r.desc}</p>
+
+ <p>所持数：${n}</p>
+
+ <button id="craftUse${i}"
+ ${n===0?"disabled":""}>
+ 使用する
+ </button>
+
+ </div>`;
+ });
+
+ }
+
+ if(mode==="book"){
+
+ materials.forEach((m,i)=>{
+
+ const found=c.discovered[i];
+
+ html+=`
+ <div class="craftCard">
+
+ <div class="craftIcon">
+ ${found?m[2]:"❓"}
+ </div>
+
+ <h2>${found?m[0]:"未発見"}</h2>
+
+ <p>レア度：${m[1]}</p>
+
+ <p>
+ ${found?
+ "入手確率："+m[3]+"%":
+ "魔物を倒して発見しよう"}
+ </p>
+
+ </div>`;
+ });
+
+ }
+
+ html+=`
+ <button id="craftExit">
+ メイン画面に戻る
+ </button>
+
+ <p style="text-align:center">
+ 異世界転生くじ Ver.8.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const b=document.getElementById(id);
+ if(b)b.onclick=fn;
+ }
+
+ bind("craftMaterials",()=>{
+ mode="materials";
+ render();
+ });
+
+ bind("craftRecipes",()=>{
+ mode="recipes";
+ render();
+ });
+
+ bind("craftItems",()=>{
+ mode="items";
+ render();
+ });
+
+ bind("craftBook",()=>{
+ mode="book";
+ render();
+ });
+
+ materials.forEach((m,i)=>{
+ bind("craftSell"+i,()=>sell(i));
+ });
+
+ recipes.forEach((r,i)=>{
+ bind("craftMake"+i,()=>craft(i));
+ bind("craftUse"+i,()=>use(i));
+ });
+
+ bind("craftExit",()=>{
+ save();
+ location.reload();
+ });
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.8.0 錬金術工房<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
