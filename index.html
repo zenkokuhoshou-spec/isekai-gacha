@@ -6135,3 +6135,527 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const CK="isekai-craft-v8";
+const MK="isekai-merchant-v15";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const goods=[
+ ["魔物の欠片","N","🪨",15,20],
+ ["魔力の粉","N","✨",30,15],
+ ["魔獣の牙","R","🦷",80,10],
+ ["魔力結晶","SR","💎",180,5],
+ ["古代の鉱石","SR","⛏️",300,5],
+ ["星の雫","SSR","🌟",900,2],
+ ["神秘の核","UR","🔮",3000,1]
+];
+
+const rewards=[
+ 100,200,300,500,750,1000,2000
+];
+
+let m=Object.assign({
+ date:"",
+ stock:[],
+ bought:{},
+ lastLogin:"",
+ streak:0,
+ totalLogin:0,
+ purchases:0,
+ log:"旅の行商人がやってきた！"
+},read(MK));
+
+function dateKey(offset=0){
+ const d=new Date();
+ d.setDate(d.getDate()+offset);
+
+ return d.getFullYear()+"-"+
+ String(d.getMonth()+1).padStart(2,"0")+"-"+
+ String(d.getDate()).padStart(2,"0");
+}
+
+function refresh(){
+ const today=dateKey();
+
+ if(m.date===today)return;
+
+ m.date=today;
+ m.bought={};
+
+ m.stock=[0,1,2];
+
+ if(Math.random()<.8)m.stock.push(3);
+ if(Math.random()<.6)m.stock.push(4);
+ if(Math.random()<.25)m.stock.push(5);
+ if(Math.random()<.08)m.stock.push(6);
+
+ m.log="本日の商品が入荷しました！";
+
+ write(MK,m);
+}
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#merchantScreen .merchantCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #b99b55;
+ border-radius:14px;
+ background:#211c35;
+}
+#merchantScreen .merchantCenter{
+ text-align:center;
+}
+#merchantScreen .merchantIcon{
+ font-size:48px;
+ text-align:center;
+}
+#merchantScreen .merchantGold{
+ color:#ffda78;
+}
+#merchantScreen .merchantGood{
+ color:#8de5a2;
+}
+#merchantScreen .merchantLog{
+ padding:14px;
+ background:#151225;
+ border-radius:10px;
+ line-height:1.8;
+}
+#merchantScreen .merchantDays{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:6px;
+}
+#merchantScreen .merchantDay{
+ padding:10px 3px;
+ border:1px solid #82749b;
+ border-radius:8px;
+ text-align:center;
+ font-size:12px;
+}
+#merchantScreen .merchantDone{
+ background:#395a42;
+}
+#merchantScreen .merchantToday{
+ border:2px solid #ffda78;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.textContent="🐪 旅の行商人";
+
+tabs.after(launch);
+
+const screen=document.createElement("section");
+
+screen.id="merchantScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let a=null;
+let timer=null;
+
+function open(){
+ a=read(AK);
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d.run||b.run){
+ alert("迷宮から帰還してください。");
+ return;
+ }
+
+ refresh();
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+
+ if(timer)clearInterval(timer);
+
+ timer=setInterval(()=>{
+ if(screen.style.display==="none")return;
+
+ if(m.date!==dateKey()){
+ refresh();
+ render();
+ }
+
+ countdown();
+ },1000);
+}
+
+launch.onclick=open;
+
+function nextStreak(){
+ if(m.lastLogin===dateKey()){
+ return m.streak;
+ }
+
+ if(m.lastLogin===dateKey(-1)){
+ return m.streak+1;
+ }
+
+ return 1;
+}
+
+function rewardIndex(){
+ return (Math.max(1,nextStreak())-1)%7;
+}
+
+function claimLogin(){
+ refresh();
+
+ if(m.lastLogin===dateKey())return;
+
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const streak=nextStreak();
+ const index=(streak-1)%7;
+ const reward=rewards[index];
+
+ m.streak=streak;
+ m.lastLogin=dateKey();
+ m.totalLogin++;
+
+ a.gold=(Number(a.gold)||0)+reward;
+
+ m.log="ログインボーナス！ "+
+ reward+"Gを獲得しました！";
+
+ write(AK,a);
+ write(MK,m);
+
+ render();
+}
+
+function remaining(i){
+ return Math.max(
+ 0,
+ goods[i][4]-(Number(m.bought[i])||0)
+ );
+}
+
+function buy(i,quantity){
+ if(m.date!==dateKey()){
+ refresh();
+ render();
+ return;
+ }
+
+ if(!m.stock.includes(i))return;
+
+ if(quantity<1||remaining(i)<quantity)return;
+
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const g=goods[i];
+ const price=g[3]*quantity;
+
+ if(a.gold<price){
+ alert("ゴールドが足りません。");
+ return;
+ }
+
+ const c=Object.assign({
+ materials:{},
+ items:{},
+ discovered:{},
+ crafted:0,
+ collected:0,
+ log:"素材を集めよう。"
+ },read(CK));
+
+ a.gold-=price;
+
+ c.materials[i]=
+ (Number(c.materials[i])||0)+quantity;
+
+ c.discovered[i]=true;
+
+ m.bought[i]=
+ (Number(m.bought[i])||0)+quantity;
+
+ m.purchases+=quantity;
+
+ m.log=g[0]+"を"+quantity+
+ "個購入しました！";
+
+ write(AK,a);
+ write(CK,c);
+ write(MK,m);
+
+ render();
+}
+
+function countdown(){
+ const now=new Date();
+ const next=new Date();
+
+ next.setHours(24,0,0,0);
+
+ const sec=Math.max(
+ 0,
+ Math.floor((next-now)/1000)
+ );
+
+ const h=Math.floor(sec/3600);
+ const min=Math.floor(sec%3600/60);
+ const s=sec%60;
+
+ const el=document.getElementById(
+ "merchantCountdown"
+ );
+
+ if(el){
+ el.textContent=
+ String(h).padStart(2,"0")+":"+
+ String(min).padStart(2,"0")+":"+
+ String(s).padStart(2,"0");
+ }
+}
+
+function render(){
+ a=read(AK);
+
+ const claimed=m.lastLogin===dateKey();
+ const index=rewardIndex();
+
+ let html=`
+ <h1 class="merchantCenter">
+ 🐪 旅の行商人
+ </h1>
+
+ <div class="merchantCard merchantCenter">
+
+ <div class="merchantIcon">🐪</div>
+
+ <p>遠い国から珍しい品を
+ 運んできたよ。</p>
+
+ <p>所持金</p>
+
+ <h1 class="merchantGold">
+ ${a.gold}G
+ </h1>
+
+ <p>次回の商品入荷まで</p>
+
+ <h2 id="merchantCountdown"
+ class="merchantGold">
+ 00:00:00
+ </h2>
+
+ </div>
+
+ <p class="merchantLog">
+ ${m.log}
+ </p>
+
+ <div class="merchantCard">
+
+ <h2>🎁 ログインボーナス</h2>
+
+ <p>
+ 連続ログイン：${m.streak}日
+ </p>
+
+ <p>
+ 累計ログイン：${m.totalLogin}日
+ </p>
+
+ <div class="merchantDays">
+ `;
+
+ rewards.forEach((v,i)=>{
+
+ html+=`
+ <div class="merchantDay
+ ${i<index||claimed&&i===index?
+ "merchantDone":""}
+ ${i===index?"merchantToday":""}">
+
+ <p>${i+1}日目</p>
+
+ <div style="font-size:24px">
+ ${i===6?"🎁":"🪙"}
+ </div>
+
+ <p>${v}G</p>
+
+ </div>`;
+
+ });
+
+ html+=`
+ </div>
+
+ <p class="merchantGold">
+ 本日の報酬：${rewards[index]}G
+ </p>
+
+ <button id="merchantLogin"
+ ${claimed?"disabled":""}>
+
+ ${claimed?
+ "本日受取済み":
+ "ログイン報酬を受け取る"}
+
+ </button>
+
+ </div>
+
+ <h2>🛍️ 本日の限定商品</h2>
+ `;
+
+ m.stock.forEach(i=>{
+
+ const g=goods[i];
+ const left=remaining(i);
+
+ html+=`
+ <div class="merchantCard ${g[1]}">
+
+ <div class="merchantIcon">
+ ${g[2]}
+ </div>
+
+ <h2>${g[0]}</h2>
+
+ <p>レア度：${g[1]}</p>
+
+ <p>残り在庫：${left}個</p>
+
+ <p class="merchantGold">
+ 価格：${g[3]}G
+ </p>
+
+ <button id="merchantBuy${i}"
+ ${left===0||a.gold<g[3]?
+ "disabled":""}>
+
+ ${left===0?
+ "売り切れ":
+ "1個購入 "+g[3]+"G"}
+
+ </button>
+
+ <button id="merchantBulk${i}"
+ ${left<5||a.gold<g[3]*5?
+ "disabled":""}>
+
+ 5個購入 ${g[3]*5}G
+
+ </button>
+
+ </div>`;
+
+ });
+
+ html+=`
+ <div class="merchantCard">
+
+ <h2>📖 行商人の記録</h2>
+
+ <p>
+ 累計購入数：${m.purchases}個
+ </p>
+
+ <p>商品は毎日午前0時に更新。</p>
+
+ <p>購入した素材は錬金術工房で
+ 使用できます。</p>
+
+ <p>ログイン報酬は7日周期です。</p>
+
+ <p>ログインが途切れると
+ 1日目から再開します。</p>
+
+ </div>
+
+ <button id="merchantExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="merchantCenter">
+ 異世界転生くじ Ver.15.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const el=document.getElementById(id);
+ if(el)el.onclick=fn;
+ }
+
+ bind("merchantLogin",claimLogin);
+
+ m.stock.forEach(i=>{
+ bind("merchantBuy"+i,()=>buy(i,1));
+ bind("merchantBulk"+i,()=>buy(i,5));
+ });
+
+ bind("merchantExit",()=>{
+ if(timer)clearInterval(timer);
+ location.reload();
+ });
+
+ countdown();
+}
+
+refresh();
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.15.0 旅の行商人<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
