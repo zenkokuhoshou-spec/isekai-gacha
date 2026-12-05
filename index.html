@@ -8663,7 +8663,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.20.0<br>"+
+ "異世界転生くじ Ver.21.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8675,7 +8675,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
- "Ver.20.0 正式公開版<br>"+
+ "Ver.21.0 アクセス解析対応<br>"+
  "完全無料・課金なし";
 
 }
@@ -8708,19 +8708,20 @@ panel.innerHTML=`
 <p>カジノ：ゲーム内ゴールドだけを使うミニゲームです。現金への換金はできません。</p>
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
-<details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録、サーバーへのセーブ送信、広告・アクセス解析タグは現在ありません。</p><p>公開基盤のGitHub Pagesでは、アクセス時にIPアドレス等が処理される場合があります。詳細は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>をご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告や解析を導入する場合は、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。現在、広告タグはありません。Cloudflare Web Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告の導入や解析方法の変更時には、この方針を更新します。</p></details>
+<details><summary>更新履歴</summary><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
 home.appendChild(panel);
 const ad=document.createElement('div');ad.id='futureAdV20';ad.hidden=true;home.appendChild(ad);
 document.getElementById('shareGameV20').onclick=async()=>{
-const url='https://zenkokuhoshou-spec.github.io/isekai-gacha/';
+const url='https://isekai-gacha.zenkokuhoshou.workers.dev/';
 const text='異世界転生くじ ～運命の冒険者～ 無料ブラウザRPG';
 try{if(navigator.share){await navigator.share({title:text,url});}else if(navigator.clipboard){await navigator.clipboard.writeText(text+' '+url);document.getElementById('shareStatusV20').textContent='紹介リンクをコピーしました。';}else{prompt('紹介リンクをコピー',url);}}catch(e){if(e.name!=='AbortError')prompt('紹介リンクをコピー',url);}
 };
 })();
 </script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "4fd99c333fb94e71b7d1fd1ac1c72d5f"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
