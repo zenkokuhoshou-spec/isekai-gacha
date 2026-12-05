@@ -499,3 +499,435 @@ persist();
 render();
 renderExtra();
 </script>
+
+<script>
+(()=>{
+const key="isekai-adventure-v3";
+let a={hero:null,enemy:null,wins:0,gold:0,items:[],weapon:null,armor:null,log:""};
+try{
+ const old=JSON.parse(localStorage.getItem(key));
+ if(old)a={...a,...old};
+}catch(e){}
+
+const ranks={N:1,R:2,SR:3,SSR:4,UR:5};
+const monsters=[
+ ["スライム","🟢",30,6,15,10],
+ ["ゴブリン","👺",45,9,25,15],
+ ["ウルフ","🐺",65,12,35,20],
+ ["オーク","👹",90,16,50,30],
+ ["ゴーレム","🗿",120,20,70,45],
+ ["ミノタウロス","🐂",160,25,90,60],
+ ["ワイバーン","🐲",210,30,120,80],
+ ["リッチ","💀",280,36,160,110],
+ ["古代竜","🐉",380,45,220,150],
+ ["魔王","👑",550,60,350,250]
+];
+
+const equipment=[
+ ["木の剣","N","weapon",3],
+ ["鉄の剣","R","weapon",7],
+ ["魔法剣","SR","weapon",14],
+ ["聖剣","SSR","weapon",25],
+ ["神滅剣","UR","weapon",45],
+ ["布の服","N","armor",2],
+ ["革の鎧","R","armor",5],
+ ["鋼鉄の鎧","SR","armor",10],
+ ["竜鱗の鎧","SSR","armor",18],
+ ["神の鎧","UR","armor",32],
+ ["伝説の短剣","SSR","weapon",28],
+ ["世界樹の衣","UR","armor",35]
+];
+
+const css=document.createElement("style");
+css.textContent=`
+#advScreen{display:none}
+#advScreen.active{display:block}
+.advTabs{display:flex;gap:8px}
+.advTabs button{flex:1}
+.advTabs .selected{
+ background:#d9bd78;color:#21182c
+}
+.advStats{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:8px;text-align:center
+}
+.advStat{
+ background:#151225;
+ padding:10px;border-radius:8px
+}
+.advStat strong{
+ display:block;font-size:20px
+}
+.advBar{
+ height:9px;background:#39334c;
+ border-radius:10px;overflow:hidden;
+ margin:6px 0 12px
+}
+.advBar div{
+ height:100%;transition:width .25s
+}
+.enemyBox{
+ text-align:center;padding:20px;
+ background:radial-gradient(#443252,#191529);
+ border-radius:12px
+}
+.enemyIcon{
+ font-size:78px;
+ filter:drop-shadow(0 0 12px #ffffff33)
+}
+.advButtons{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px
+}
+.advButtons button{margin:3px 0}
+.advLog{
+ background:#151225;padding:14px;
+ border-radius:8px;min-height:70px;
+ line-height:1.7;font-size:14px
+}
+.advItem{
+ padding:10px;
+ border-bottom:1px solid #ffffff22
+}
+`;
+document.head.appendChild(css);
+
+const main=document.querySelector("main");
+const header=main.querySelector("header");
+const tabs=document.createElement("div");
+tabs.className="advTabs";
+tabs.innerHTML=`
+<button id="tabGacha" class="selected">
+転生ガチャ
+</button>
+<button id="tabAdventure">
+冒険モード
+</button>`;
+header.after(tabs);
+
+const gacha=document.createElement("div");
+gacha.id="gachaScreen";
+
+let node=tabs.nextSibling;
+while(node){
+ const next=node.nextSibling;
+ if(node.nodeName!=="SCRIPT" &&
+ node.nodeName!=="FOOTER"){
+ gacha.appendChild(node);
+ }
+ node=next;
+}
+tabs.after(gacha);
+
+const screen=document.createElement("section");
+screen.id="advScreen";
+gacha.after(screen);
+
+const el=id=>document.getElementById(id);
+
+function store(){
+ try{
+ localStorage.setItem(key,JSON.stringify(a));
+ }catch(e){
+ a.log+=" 保存できませんでした。";
+ }
+}
+
+function finish(){
+ store();
+ renderAdv();
+}
+
+function openTab(adv){
+ gacha.style.display=adv?"none":"block";
+ screen.classList.toggle("active",adv);
+ el("tabGacha").classList.toggle("selected",!adv);
+ el("tabAdventure").classList.toggle("selected",adv);
+ if(adv)renderAdv();
+}
+
+el("tabGacha").onclick=()=>openTab(false);
+el("tabAdventure").onclick=()=>openTab(true);
+
+function register(){
+ if(!save.last){
+ alert("先に転生ガチャを引いてください。");
+ return;
+ }
+ if(a.hero&&!confirm(
+ "冒険者を変更しますか？レベルは1に戻ります。装備とゴールドは残ります。"
+ ))return;
+
+ const r=save.last;
+ const race=r["種族"];
+ const job=r["職業"];
+ const skill=r["固有スキル"];
+ const rr=ranks[race.rank];
+ const jr=ranks[job.rank];
+ const sr=ranks[skill.rank];
+
+ a.hero={
+ race:race.name,
+ job:job.name,
+ skill:skill.name,
+ title:titleOf(r),
+ lv:1,xp:0,
+ maxHp:80+rr*20,
+ maxMp:20+sr*10,
+ atk:10+jr*5,
+ def:3+rr*3,
+ mag:8+sr*6,
+ luck:rr+jr+sr
+ };
+ a.hero.hp=a.hero.maxHp;
+ a.hero.mp=a.hero.maxMp;
+ a.enemy=null;
+ a.log="新しい冒険が始まります！";
+ finish();
+}
+
+function encounter(){
+ if(!a.hero||a.hero.hp<=0)return;
+ if(a.enemy&&a.enemy.hp>0)return;
+ const index=Math.min(
+ Math.floor((a.hero.lv-1)/2),
+ monsters.length-1
+ );
+ const m=monsters[index];
+ const scale=1+Math.max(0,a.hero.lv-20)*.08;
+ const hp=Math.floor(m[2]*scale);
+ a.enemy={
+ name:m[0],icon:m[1],
+ hp,maxHp:hp,
+ atk:Math.floor(m[3]*scale),
+ xp:Math.floor(m[4]*scale),
+ gold:Math.floor(m[5]*scale)
+ };
+ a.log=a.enemy.name+"が現れた！";
+ finish();
+}
+
+function bonus(type){
+ const name=a[type];
+ const item=equipment.find(x=>x[0]===name);
+ return item?item[3]:0;
+}
+
+function drop(){
+ if(Math.random()>
+ Math.min(.5,.18+a.hero.luck*.01))return "";
+ let n=Math.random()*100;
+ const rank=n<50?"N":n<80?"R":
+ n<95?"SR":n<99.5?"SSR":"UR";
+ const pool=equipment.filter(x=>x[1]===rank);
+ const item=pool[Math.floor(Math.random()*pool.length)];
+ if(!a.items.includes(item[0])){
+ a.items.push(item[0]);
+ return " 装備獲得："+item[0]+" ["+rank+"]！";
+ }
+ a.gold+=10;
+ return " 重複装備を10Gに交換した！";
+}
+
+function battle(type){
+ const h=a.hero,e=a.enemy;
+ if(!h||!e||e.hp<=0||h.hp<=0)return;
+ if(type==="magic"&&h.mp<10)return;
+
+ let damage=type==="magic"?
+ h.mag+Math.floor(Math.random()*10):
+ h.atk+bonus("weapon")+
+ Math.floor(Math.random()*6);
+
+ if(type==="magic")h.mp-=10;
+
+ const critical=Math.random()<
+ Math.min(.3,h.luck*.015);
+
+ if(critical)damage=Math.floor(damage*1.7);
+
+ e.hp=Math.max(0,e.hp-damage);
+ a.log=(critical?"会心の一撃！ ":"")+
+ damage+"ダメージを与えた！";
+
+ if(e.hp===0){
+ a.wins++;
+ a.gold+=e.gold;
+ h.xp+=e.xp;
+ a.log+=" "+e.name+"を討伐！ "+
+ e.xp+"EXP、"+e.gold+"G獲得！";
+ a.log+=drop();
+
+ while(h.xp>=h.lv*50){
+ h.xp-=h.lv*50;
+ h.lv++;
+ h.maxHp+=15;
+ h.maxMp+=5;
+ h.atk+=4;
+ h.def+=2;
+ h.mag+=4;
+ h.luck++;
+ h.hp=h.maxHp;
+ h.mp=h.maxMp;
+ a.log+=" レベルアップ！ Lv."+h.lv;
+ }
+ }else{
+ const hit=Math.max(
+ 1,e.atk-h.def-bonus("armor")+
+ Math.floor(Math.random()*5)
+ );
+ h.hp=Math.max(0,h.hp-hit);
+ a.log+=" "+hit+"ダメージを受けた。";
+ if(h.hp===0){
+ a.log+=" 力尽きてしまった……。";
+ }
+ }
+ finish();
+}
+
+function rest(){
+ if(!a.hero)return;
+ a.hero.hp=a.hero.maxHp;
+ a.hero.mp=a.hero.maxMp;
+ a.enemy=null;
+ a.log="宿屋でHPとMPを回復した！";
+ finish();
+}
+
+function escapeBattle(){
+ if(!a.enemy||a.enemy.hp<=0)return;
+ a.enemy=null;
+ a.log="戦闘から離脱した。";
+ finish();
+}
+
+function equip(name){
+ const item=equipment.find(x=>x[0]===name);
+ if(!item||!a.items.includes(name))return;
+ a[item[2]]=name;
+ a.log=name+"を装備した！";
+ finish();
+}
+
+function bar(label,v,max,color){
+ const width=Math.max(0,Math.min(100,v/max*100));
+ return '<div class="label">'+label+
+ '　'+v+' / '+max+'</div>'+
+ '<div class="advBar"><div style="width:'+
+ width+'%;background:'+color+
+ '"></div></div>';
+}
+
+function renderAdv(){
+ if(!a.hero){
+ screen.innerHTML=`
+ <div class="panel">
+ <h2>冒険者ギルド</h2>
+ <p>最後に転生したキャラクターを登録して、異世界を冒険しよう。</p>
+ <button id="registerHero" class="primary">
+ 冒険者を登録する
+ </button>
+ </div>`;
+ el("registerHero").onclick=register;
+ return;
+ }
+
+ const h=a.hero,e=a.enemy;
+ const active=e&&e.hp>0&&h.hp>0;
+
+ screen.innerHTML=`
+ <div class="panel">
+ <div class="label">${h.title}</div>
+ <h2>${h.race} ／ ${h.job}</h2>
+ <p>固有スキル：${h.skill}</p>
+ <div class="stats">
+ <div>レベル<strong>${h.lv}</strong></div>
+ <div>ゴールド<strong>${a.gold}G</strong></div>
+ <div>討伐数<strong>${a.wins}</strong></div>
+ </div>
+ ${bar("HP",h.hp,h.maxHp,"#65bc83")}
+ ${bar("MP",h.mp,h.maxMp,"#7299e7")}
+ ${bar("EXP",h.xp,h.lv*50,"#d9bd78")}
+ <div class="advStats">
+ <div class="advStat">攻撃<strong>${h.atk+bonus("weapon")}</strong></div>
+ <div class="advStat">防御<strong>${h.def+bonus("armor")}</strong></div>
+ <div class="advStat">魔力<strong>${h.mag}</strong></div>
+ <div class="advStat">運<strong>${h.luck}</strong></div>
+ </div>
+ </div>
+
+ <div class="panel">
+ <div class="enemyBox">
+ <div class="label">異世界の冒険</div>
+ <div class="enemyIcon">
+ ${e?(e.hp>0?e.icon:"✨"):"🏰"}
+ </div>
+ <h2>${e?(e.hp>0?e.name:"討伐成功！"):"冒険者ギルド"}</h2>
+ ${e?bar("敵HP",e.hp,e.maxHp,"#d56872"):""}
+ </div>
+ <p class="advLog">${a.log}</p>
+ <div class="advButtons">
+ <button id="advAttack" ${!active?"disabled":""}>
+ ⚔ 攻撃
+ </button>
+ <button id="advMagic" ${!active||h.mp<10?"disabled":""}>
+ ✨ 魔法 MP10
+ </button>
+ <button id="advNext" ${active||h.hp<=0?"disabled":""}>
+ 冒険に出る
+ </button>
+ <button id="advEscape" ${!active?"disabled":""}>
+ 逃げる
+ </button>
+ </div>
+ <button id="advRest" ${active?"disabled":""}>
+ 宿屋で回復する（無料）
+ </button>
+ </div>
+
+ <div class="panel">
+ <h2>装備</h2>
+ <p>武器：${a.weapon||"なし"}</p>
+ <p>防具：${a.armor||"なし"}</p>
+ <details>
+ <summary>所持装備 ${a.items.length}/12</summary>
+ ${a.items.map((name,i)=>{
+ const item=equipment.find(x=>x[0]===name);
+ if(!item)return "";
+ return '<div class="advItem '+item[1]+'">'+
+ name+' ['+item[1]+']<br>'+
+ (item[2]==="weapon"?"攻撃":"防御")+
+ ' +'+item[3]+
+ '<button id="equip'+i+'">'+
+ (a[item[2]]===name?"装備中":"装備する")+
+ '</button></div>';
+ }).join("")||"装備を持っていません。"}
+ </details>
+ </div>
+ <button id="changeHero">
+ 最新の転生者に変更する
+ </button>`;
+
+ el("advAttack").onclick=()=>battle("attack");
+ el("advMagic").onclick=()=>battle("magic");
+ el("advNext").onclick=encounter;
+ el("advEscape").onclick=escapeBattle;
+ el("advRest").onclick=rest;
+ el("changeHero").onclick=register;
+
+ a.items.forEach((name,i)=>{
+ const b=el("equip"+i);
+ if(b)b.onclick=()=>equip(name);
+ });
+}
+
+document.querySelector("footer").innerHTML=
+ "異世界転生くじ Ver.3.0<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+renderAdv();
+})();
+</script>
