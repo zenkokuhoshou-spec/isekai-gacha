@@ -4121,3 +4121,566 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const BK="isekai-abyss-v11";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k));
+ }catch(e){return null}
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const bosses=[
+ ["深淵の地下神殿","🌑",30,
+ "深淵の番人",2000,110,20,
+ 5000,3000,"深淵を越えし者",10],
+
+ ["忘却の天空城","🏛️",40,
+ "堕ちた創造神",4000,160,35,
+ 10000,6000,"神に抗う者",15],
+
+ ["時空の狭間","🐉",50,
+ "時喰いの竜",7000,220,50,
+ 20000,10000,"時空の征服者",20],
+
+ ["終焉の世界","🔥",75,
+ "終焉の王",15000,350,80,
+ 50000,25000,"終焉を退けし者",30],
+
+ ["神域の最深部","👁️",100,
+ "無名の超越者",30000,500,120,
+ 100000,50000,"世界を超越せし者",50]
+];
+
+const weapons={
+ "木の剣":3,
+ "鉄の剣":7,
+ "魔法剣":14,
+ "聖剣":25,
+ "神滅剣":45,
+ "伝説の短剣":28
+};
+
+const armors={
+ "布の服":2,
+ "革の鎧":5,
+ "鋼鉄の鎧":10,
+ "竜鱗の鎧":18,
+ "神の鎧":32,
+ "世界樹の衣":35
+};
+
+let b=Object.assign({
+ clears:{},
+ titles:[],
+ run:null,
+ log:"禁忌の迷宮へようこそ。"
+},read(BK)||{});
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#abyssScreen .abyssCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #9459a8;
+ border-radius:14px;
+ background:#21162e;
+}
+#abyssScreen .abyssIcon{
+ font-size:60px;
+ text-align:center;
+}
+#abyssScreen .abyssCenter{
+ text-align:center;
+}
+#abyssScreen .abyssGold{
+ color:#ffda78;
+}
+#abyssScreen .abyssRed{
+ color:#ff9090;
+}
+#abyssScreen .abyssBar{
+ height:14px;
+ border-radius:8px;
+ background:#110d1a;
+ overflow:hidden;
+ margin:10px 0;
+}
+#abyssScreen .abyssLog{
+ background:#110d1a;
+ padding:14px;
+ border-radius:10px;
+ line-height:1.8;
+}
+#abyssScreen .abyssGrid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="🌑 禁忌の迷宮";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="abyssScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+let a=null;
+
+function save(){
+ write(AK,a);
+ write(BK,b);
+}
+
+function open(){
+ a=read(AK);
+ b=Object.assign(b,read(BK)||{});
+
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function unlocked(i){
+ return a.hero.lv>=bosses[i][2]
+ &&(i===0||Number(b.clears[i-1])>0);
+}
+
+function start(i){
+ if(b.run||!unlocked(i))return;
+
+ if(a.hero.hp<=0){
+ alert("先に休息してください。");
+ return;
+ }
+
+ const q=bosses[i];
+
+ b.run={
+ index:i,
+ hp:q[4],
+ maxHp:q[4],
+ turn:0
+ };
+
+ b.log=q[3]+"が現れた！";
+
+ save();
+ render();
+}
+
+function weaponBonus(){
+ return (weapons[a.weapon]||0)
+ +(window.equipmentUpgradeBonus?.(a.weapon)||0);
+}
+
+function armorBonus(){
+ return (armors[a.armor]||0)
+ +(window.equipmentUpgradeBonus?.(a.armor)||0);
+}
+
+function petBonus(){
+ return window.petAttackBonus?.()||0;
+}
+
+function attack(type){
+ if(!b.run)return;
+
+ const h=a.hero;
+ const e=b.run;
+ const q=bosses[e.index];
+
+ if(h.hp<=0)return;
+
+ if(type==="magic"&&h.mp<10){
+ alert("MPが足りません。");
+ return;
+ }
+
+ let damage=0;
+ let guard=false;
+
+ if(type==="magic"){
+ h.mp-=10;
+ damage=h.mag*1.5+petBonus();
+ }
+
+ else if(type==="guard"){
+ guard=true;
+ h.mp=Math.min(h.maxMp,h.mp+5);
+ damage=0;
+ }
+
+ else{
+ damage=h.atk+weaponBonus()+petBonus();
+ }
+
+ if(!guard){
+ damage+=Math.floor(Math.random()*15);
+ damage-=q[6];
+
+ damage=Math.max(1,Math.floor(damage));
+
+ if(Math.random()<Math.min(.4,h.luck*.005)){
+ damage*=2;
+ }
+
+ e.hp=Math.max(0,e.hp-damage);
+
+ b.log=q[3]+"に"+
+ damage+"のダメージ！";
+ }
+
+ else{
+ b.log="防御態勢を取った。MPが5回復。";
+ }
+
+ if(e.hp<=0){
+ victory();
+ return;
+ }
+
+ e.turn++;
+
+ let hit=q[5]
+ +Math.floor(Math.random()*20)
+ -h.def-armorBonus();
+
+ if(e.turn%5===0){
+ hit*=1.8;
+ b.log+=" "+q[3]+"の必殺技！";
+ }
+
+ if(guard)hit*=.35;
+
+ hit=Math.max(1,Math.floor(hit));
+
+ h.hp=Math.max(0,h.hp-hit);
+
+ b.log+=" "+hit+"のダメージを受けた。";
+
+ if(h.hp<=0){
+ b.run=null;
+ b.log+=" 敗北した……。";
+ }
+
+ save();
+ render();
+}
+
+function victory(){
+ const h=a.hero;
+ const i=b.run.index;
+ const q=bosses[i];
+
+ const first=!b.clears[i];
+
+ b.clears[i]=(b.clears[i]||0)+1;
+
+ a.gold=(Number(a.gold)||0)+q[7];
+ a.wins=(Number(a.wins)||0)+1;
+
+ h.xp=(Number(h.xp)||0)+q[8];
+
+ let levelups=0;
+
+ while(h.xp>=h.lv*50){
+ h.xp-=h.lv*50;
+ h.lv++;
+ h.maxHp+=15;
+ h.maxMp+=5;
+ h.atk+=4;
+ h.def+=2;
+ h.mag+=4;
+ h.luck+=1;
+ h.hp=h.maxHp;
+ h.mp=h.maxMp;
+ levelups++;
+ }
+
+ b.log=q[3]+"を討伐！ "+
+ q[7]+"Gと"+q[8]+"EXPを獲得！";
+
+ if(levelups){
+ b.log+=" "+levelups+"レベル上昇！";
+ }
+
+ if(first){
+ b.titles.push(q[9]);
+
+ h.atk+=q[10];
+ h.def+=q[10];
+ h.mag+=q[10];
+
+ b.log+=" 初回討伐報酬！ "+
+ "称号「"+q[9]+"」獲得。"+
+ "攻撃・防御・魔力+"+q[10];
+ }
+
+ b.run=null;
+
+ save();
+ render();
+}
+
+function retreat(){
+ if(!confirm("迷宮から撤退しますか？"))return;
+
+ b.run=null;
+ b.log="迷宮から撤退しました。";
+
+ save();
+ render();
+}
+
+function bar(value,max,color){
+ const p=Math.max(0,Math.min(100,value/max*100));
+
+ return `
+ <div class="abyssBar">
+ <div style="
+ width:${p}%;
+ height:100%;
+ background:${color};
+ "></div>
+ </div>`;
+}
+
+function render(){
+ const h=a.hero;
+
+ let html=`
+ <h1 class="abyssCenter">
+ 🌑 禁忌の迷宮
+ </h1>
+
+ <div class="abyssCard">
+ <p>冒険者 Lv.${h.lv}</p>
+ <p>HP：${h.hp}/${h.maxHp}</p>
+ ${bar(h.hp,h.maxHp,"#55b978")}
+ <p>MP：${h.mp}/${h.maxMp}</p>
+ ${bar(h.mp,h.maxMp,"#648bdf")}
+ <p class="abyssGold">
+ 所持金：${a.gold}G
+ </p>
+ </div>
+
+ <p class="abyssLog">
+ ${b.log}
+ </p>`;
+
+ if(b.run){
+
+ const e=b.run;
+ const q=bosses[e.index];
+
+ html+=`
+ <div class="abyssCard">
+
+ <div class="abyssIcon">
+ ${q[1]}
+ </div>
+
+ <h2 class="abyssCenter">
+ ${q[3]}
+ </h2>
+
+ <p class="abyssRed">
+ HP：${e.hp}/${e.maxHp}
+ </p>
+
+ ${bar(e.hp,e.maxHp,"#c34b65")}
+
+ <p>戦闘ターン：${e.turn}</p>
+
+ <p>
+ 5ターンごとに必殺技を使用
+ </p>
+
+ <div class="abyssGrid">
+
+ <button id="abyssAttack">
+ ⚔️ 攻撃
+ </button>
+
+ <button id="abyssMagic"
+ ${h.mp<10?"disabled":""}>
+ 🪄 魔法 MP10
+ </button>
+
+ <button id="abyssGuard">
+ 🛡️ 防御
+ </button>
+
+ <button id="abyssRetreat">
+ 撤退
+ </button>
+
+ </div>
+
+ </div>`;
+
+ }else{
+
+ bosses.forEach((q,i)=>{
+
+ const ok=unlocked(i);
+
+ html+=`
+ <div class="abyssCard">
+
+ <div class="abyssIcon">
+ ${ok?q[1]:"🔒"}
+ </div>
+
+ <h2 class="abyssCenter">
+ ${q[0]}
+ </h2>
+
+ <p>必要レベル：${q[2]}</p>
+
+ <p>裏ボス：${q[3]}</p>
+
+ <p>ボスHP：${q[4]}</p>
+
+ <p>討伐回数：${b.clears[i]||0}</p>
+
+ <p class="abyssGold">
+ 報酬：${q[7]}G
+ </p>
+
+ <p class="abyssGold">
+ 初回討伐称号：${q[9]}
+ </p>
+
+ <p>
+ 初回能力強化：
+ 攻撃・防御・魔力+${q[10]}
+ </p>
+
+ <button id="abyssStart${i}"
+ ${ok?"":"disabled"}>
+
+ ${ok?"挑戦する":
+ h.lv<q[2]?
+ "レベル不足":
+ "前の迷宮を攻略してください"}
+
+ </button>
+
+ </div>`;
+
+ });
+
+ html+=`
+ <div class="abyssCard">
+
+ <h2>🏆 裏ボス討伐称号</h2>
+
+ <p>${b.titles.length}/5 獲得</p>
+
+ ${b.titles.map(t=>
+ "<p>👑 "+t+"</p>"
+ ).join("")}
+
+ </div>
+
+ <button id="abyssExit">
+ メイン画面に戻る
+ </button>`;
+
+ }
+
+ html+=`
+ <p class="abyssCenter">
+ 異世界転生くじ Ver.11.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const el=document.getElementById(id);
+ if(el)el.onclick=fn;
+ }
+
+ bosses.forEach((q,i)=>{
+ bind("abyssStart"+i,()=>start(i));
+ });
+
+ bind("abyssAttack",()=>attack("normal"));
+ bind("abyssMagic",()=>attack("magic"));
+ bind("abyssGuard",()=>attack("guard"));
+ bind("abyssRetreat",retreat);
+
+ bind("abyssExit",()=>{
+ save();
+ location.reload();
+ });
+
+}
+
+document.addEventListener("click",e=>{
+ const button=e.target.closest("button");
+ if(!button||button===launch)return;
+
+ const current=read(BK);
+
+ if(current?.run&&!screen.contains(button)){
+ e.preventDefault();
+ e.stopImmediatePropagation();
+
+ alert("先に禁忌の迷宮の戦闘を終えてください。");
+ }
+},true);
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.11.0 禁忌の迷宮<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
