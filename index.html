@@ -276,3 +276,226 @@ render();
 </script>
 </body>
 </html>
+
+<script>
+const expansion={
+"種族":{
+N:"コボルト,オーク,ハーフリング,ノーム,マンドラゴラ,大ネズミ,ゾンビ,キノコ族",
+R:"猫人,狼人,兎人,狐人,鳥人,蛇人,魚人,ゴーレム",
+SR:"鬼人,妖狐,堕天使,ダークエルフ,夢魔,雪女,人狼,デュラハン",
+SSR:"九尾狐,古代巨人,上位精霊,黒竜,白竜,大天使,不死鳥,星霊",
+UR:"時空竜,原初の魔神,虚無の王,月神,太陽神,運命神,創世竜,混沌の化身"
+},
+"職業":{
+N:"木こり,漁師,羊飼い,郵便屋,庭師,パン職人,門番,行商人",
+R:"薬師,弓使い,槍使い,吟遊詩人,調教師,僧侶,騎士,探偵",
+SR:"結界師,魔剣士,死霊術師,竜使い,精霊術師,魔道具職人,忍者,宮廷魔術師",
+SSR:"剣聖,魔導王,英雄,預言者,大召喚士,時魔導士,冥界騎士,神官長",
+UR:"世界管理者,運命の紡ぎ手,神殺し,時空の支配者,終焉の観測者,異界の皇帝,星の創造者,概念術師"
+},
+"固有スキル":{
+N:"暗算,速読,裁縫,釣り,方向感覚,熟睡,整理整頓,聞き上手",
+R:"火炎魔法,水魔法,風魔法,隠密,身体強化,危険察知,治癒魔法,毒耐性",
+SR:"影分身,飛行,精神感応,重力操作,魔力吸収,透明化,再生,空間収納",
+SSR:"完全模倣,死者蘇生,時空転移,未来改変,魔法無効,魂の鑑定,無限成長,絶対命令",
+UR:"概念消去,運命操作,時間逆行,全知,世界創造,次元支配,法則改変,無限進化"
+},
+"転生先":{
+N:"山村,農村,古い宿屋,牧場,廃村,漁村,森の小屋,小さな教会",
+R:"商業都市,鉱山都市,砂漠の国,海底都市,雪国,冒険者の街,城下町,温泉街",
+SR:"浮遊島,魔王城,古代遺跡,妖精郷,迷宮都市,永久凍土,竜の谷,精霊王国",
+SSR:"月の宮殿,冥界,天界,神殿都市,黄金郷,世界樹,忘却の楽園,星の海",
+UR:"創世神殿,無限回廊,虚無世界,終焉の地,運命の書庫,時空神殿,並行世界,神々の原点"
+}
+};
+
+for(const [category,group] of Object.entries(expansion)){
+ for(const [rank,names] of Object.entries(group)){
+ data[category][rank]=[...new Set([
+ ...data[category][rank],...names.split(",")
+ ])];
+ }
+}
+
+save.history=Array.isArray(save.history)?save.history:[];
+save.titles=save.titles||{};
+const oldTitleOf=titleOf;
+
+const specialTitles=[
+ ["神を超えし者",r=>Object.values(r).every(x=>x.rank==="UR")],
+ ["魔王城の清掃員",r=>r["職業"].name==="清掃員"&&r["転生先"].name==="魔王城"],
+ ["働きたくない神様",r=>r["種族"].name==="神族"&&r["固有スキル"].name==="昼寝"],
+ ["異世界の料理王",r=>r["職業"].name==="料理人"&&r["固有スキル"].name==="料理上手"],
+ ["不死身の農民",r=>r["職業"].name==="農民"&&r["固有スキル"].name==="不老不死"],
+ ["最弱からの逆転",r=>r["種族"].rank==="N"&&r["固有スキル"].rank==="UR"],
+ ["天界の魔王",r=>r["職業"].name==="魔王"&&r["転生先"].name==="天界"],
+ ["転生管理局の新人",r=>r["職業"].name==="転生管理者"],
+ ["世界の終焉",r=>r["固有スキル"].name==="概念消去"]
+];
+
+titleOf=function(r){
+ for(const [name,test] of specialTitles){
+ if(test(r))return name;
+ }
+ return oldTitleOf(r);
+};
+
+const style2=document.createElement("style");
+style2.textContent=`
+body{
+ background:radial-gradient(ellipse at top,#453065,#110c20 65%);
+}
+.primary{
+ box-shadow:0 0 20px #d9bd7844;
+}
+.ten{
+ background:linear-gradient(135deg,#7048aa,#33204e);
+}
+.item.UR{
+ animation:legend 1.5s infinite alternate;
+ border-width:2px;
+}
+.item.SSR{
+ box-shadow:0 0 20px #ffda7844;
+}
+@keyframes legend{
+ from{box-shadow:0 0 8px #ff83bf}
+ to{box-shadow:0 0 30px #ff83bf}
+}
+.historyItem{
+ padding:12px;
+ margin:8px 0;
+ border:1px solid #514366;
+ border-radius:8px;
+}
+.story{
+ line-height:1.9;
+ color:#e3d3f3;
+ font-size:15px;
+}
+`;
+document.head.appendChild(style2);
+
+const ten=document.createElement("button");
+ten.className="ten";
+ten.id="tenDraw";
+ten.textContent="10連転生する";
+$("draw").after(ten);
+
+const extra=document.createElement("section");
+extra.innerHTML=`
+<div class="panel" id="storyPanel" hidden>
+<h2>あなたの新たな人生</h2>
+<p class="story" id="storyText"></p>
+</div>
+<div class="panel">
+<h2>称号図鑑</h2>
+<div id="titleBook"></div>
+</div>
+<div class="panel">
+<h2>転生履歴</h2>
+<p class="sub">直近50回の記録</p>
+<div id="historyList"></div>
+</div>
+`;
+$("share").after(extra);
+
+function storyOf(r){
+ const race=r["種族"].name;
+ const job=r["職業"].name;
+ const skill=r["固有スキル"].name;
+ const place=r["転生先"].name;
+ const ur=Object.values(r).some(x=>x.rank==="UR");
+ return "あなたは"+place+"で、"+race+"として新たな人生を迎えました。職業は"+job+"。生まれながらに「"+skill+"」という力を持っています。"+
+ (ur?"その規格外の力は、やがて世界の運命を大きく変えることになるでしょう。":"これからどんな人生を歩むのか。それは、まだ誰にも分かりません。");
+}
+
+function renderExtra(){
+ const book=[...new Set([
+ ...specialTitles.map(x=>x[0]),
+ "史上最弱の魔王","神様の田舎暮らし",
+ "眠れる救世主","野生の料理人",
+ "世界を超越せし者","運命に選ばれし者",
+ "伝説の転生者","平凡こそ至高",
+ "新たなる旅人"
+ ])];
+ $("titleBook").innerHTML=book.map(t=>
+ '<div class="entry '+(save.titles[t]?"SSR":"locked")+'">'+
+ (save.titles[t]?t:"？？？")+"</div>"
+ ).join("");
+ $("historyList").innerHTML=save.history.map(h=>
+ '<div class="historyItem"><strong>No.'+h.no+
+ '　'+h.title+'</strong><p>'+
+ Object.entries(h.result).map(([k,v])=>
+ k+'：<span class="'+v.rank+'">'+v.name+
+ ' ['+v.rank+']</span>').join("<br>")+
+ '</p></div>'
+ ).join("")||"まだ記録がありません。";
+ if(save.last){
+ $("storyPanel").hidden=false;
+ $("storyText").textContent=storyOf(save.last);
+ }
+}
+
+function drawMany(amount){
+ $("draw").disabled=true;
+ ten.disabled=true;
+ $("portal").classList.add("spin");
+ $("notice").textContent="運命を抽選しています…";
+ setTimeout(()=>{
+ let fresh=0;
+ let results=[];
+ for(let i=0;i<amount;i++){
+ const result={};
+ for(const [category,group] of Object.entries(data)){
+ const item=lottery(group);
+ result[category]=item;
+ const key=category+":"+item.name;
+ if(!save.owned[key])fresh++;
+ save.owned[key]=true;
+ }
+ save.count++;
+ const title=titleOf(result);
+ save.titles[title]=true;
+ save.last=result;
+ const record={no:save.count,title,result};
+ results.push(record);
+ save.history.unshift(record);
+ }
+ save.history=save.history.slice(0,50);
+ const ur=results.filter(h=>
+ Object.values(h.result).some(x=>x.rank==="UR")
+ ).length;
+ $("notice").textContent=ur?
+ "UR出現！ "+ur+"回の伝説的転生！":
+ "転生完了！ 新規発見 "+fresh+"種類";
+ persist();
+ render();
+ renderExtra();
+ if(amount>1){
+ const summary=document.createElement("div");
+ summary.className="panel";
+ summary.innerHTML="<h2>10連転生結果</h2>"+
+ results.map(h=>'<div class="historyItem">'+
+ "No."+h.no+"　"+h.title+"<br>"+
+ Object.values(h.result).map(v=>
+ '<span class="'+v.rank+'">'+v.name+
+ " ["+v.rank+"]</span>").join(" ／ ")+
+ "</div>").join("");
+ $("result").prepend(summary);
+ }
+ $("portal").classList.remove("spin");
+ $("draw").disabled=false;
+ ten.disabled=false;
+ },800);
+}
+
+$("draw").onclick=()=>drawMany(1);
+ten.onclick=()=>drawMany(10);
+if(save.last)save.titles[titleOf(save.last)]=true;
+document.querySelector("footer").innerHTML=
+ "異世界転生くじ Ver.2.0<br>完全無料・課金なし<br>記録はブラウザに保存されます。";
+persist();
+render();
+renderExtra();
+</script>
