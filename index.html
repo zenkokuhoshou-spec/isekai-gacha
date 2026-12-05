@@ -712,7 +712,7 @@ function encounter(){
 function bonus(type){
  const name=a[type];
  const item=equipment.find(x=>x[0]===name);
- return item?item[3]:0;
+ return item?item[3]+(window.equipmentUpgradeBonus?.(name)||0):0;
 }
 
 function drop(){
@@ -741,7 +741,8 @@ function battle(type){
  h.atk+bonus("weapon")+
  Math.floor(Math.random()*6);
 
- if(type==="magic")h.mp-=10;
+damage+=(window.petAttackBonus?.()||0);
+if(type==="magic")h.mp-=10;
 
  const critical=Math.random()<
  Math.min(.3,h.luck*.015);
@@ -1157,7 +1158,9 @@ function attack(magic){
  let hit=(magic?h.mag:
  h.atk+(weapons[a.weapon]||0))
  +Math.floor(Math.random()*8)
- +d.relics.length*3;
+ +d.relics.length*3
++(magic?0:(window.equipmentUpgradeBonus?.(a.weapon)||0))
++(window.petAttackBonus?.()||0);
 
  if(Math.random()<Math.min(.3,h.luck*.015)){
  hit=Math.floor(hit*1.7);
@@ -1193,7 +1196,8 @@ function attack(magic){
  }
  }else{
  const damage=Math.max(1,e.atk-h.def-
- (armors[a.armor]||0)+
+ (armors[a.armor]||0)-
+(window.equipmentUpgradeBonus?.(a.armor)||0)+
  Math.floor(Math.random()*5));
  h.hp=Math.max(0,h.hp-damage);
  d.log+=" "+damage+"ダメージを受けた。";
