@@ -950,7 +950,7 @@ try{
 
 const maps=[
  {name:"迷いの森",icon:"🌳",lv:1,max:5,
- boss:"キングスライム",hp:90,atk:14,
+ boss:"エンペラージェル",hp:90,atk:14,
  reward:100,relic:"森の守護石"},
  {name:"廃坑の迷宮",icon:"⛏️",lv:5,max:10,
  boss:"古代ゴーレム",hp:230,atk:28,
@@ -1320,7 +1320,7 @@ const AK="isekai-adventure-v3";
 const DK="isekai-dungeon-v4";
 
 const species=[
-["スライム","🟢","N",50,"ビッグスライム","キングスライム",2],
+["スライム","🟢","N",50,"グランジェル","エンペラージェル",2],
 ["ゴブリン","👺","N",45,"ホブゴブリン","ゴブリンロード",3],
 ["ウルフ","🐺","R",30,"シルバーウルフ","ムーンウルフ",4],
 ["オーク","👹","R",25,"ハイオーク","オークキング",5],
@@ -1720,5 +1720,339 @@ if(footer)footer.innerHTML=
  "Ver.5.0 魔物との絆<br>"+
  "完全無料・課金なし<br>"+
  "記録はブラウザに保存されます。";
+})();
+</script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const DK="isekai-dungeon-v4";
+const SK="isekai-shop-v6";
+
+function read(key){
+ try{
+ return JSON.parse(localStorage.getItem(key));
+ }catch(e){return null}
+}
+
+function write(key,value){
+ localStorage.setItem(key,JSON.stringify(value));
+}
+
+let shop=read(SK)||{
+ upgrades:{},
+ log:"冒険者のための装備店へようこそ。"
+};
+
+const goods=[
+ ["木の剣","N","weapon",3,50],
+ ["鉄の剣","R","weapon",7,150],
+ ["魔法剣","SR","weapon",14,400],
+ ["聖剣","SSR","weapon",25,1200],
+ ["神滅剣","UR","weapon",45,4000],
+ ["布の服","N","armor",2,40],
+ ["革の鎧","R","armor",5,120],
+ ["鋼鉄の鎧","SR","armor",10,350],
+ ["竜鱗の鎧","SSR","armor",18,1000],
+ ["神の鎧","UR","armor",32,3500],
+ ["伝説の短剣","SSR","weapon",28,1500],
+ ["世界樹の衣","UR","armor",35,4500]
+];
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+const css=document.createElement("style");
+css.textContent=`
+#shopScreen .shopCard{
+ padding:15px;
+ margin:12px 0;
+ border:1px solid currentColor;
+ border-radius:12px;
+ background:#211c35;
+}
+#shopScreen .shopIcon{
+ font-size:46px;
+ text-align:center;
+}
+#shopScreen .shopPrice{
+ color:#ffda78;
+ font-weight:bold;
+}
+#shopScreen .shopLog{
+ background:#151225;
+ border-radius:8px;
+ padding:12px;
+ line-height:1.8;
+}
+#shopScreen .shopGrid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+#shopScreen .shopGrid button{
+ font-size:14px;
+ padding:12px;
+}
+`;
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+launch.textContent="🏪 装備ショップ・鍛冶屋";
+tabs.after(launch);
+
+const screen=document.createElement("section");
+screen.id="shopScreen";
+screen.style.display="none";
+main.appendChild(screen);
+
+let a=null;
+let category="weapon";
+
+function saveShop(){
+ write(SK,shop);
+ if(a)write(AK,a);
+}
+
+function open(){
+ a=read(AK);
+ const d=read(DK);
+
+ if(!a||!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてから利用してください。");
+ return;
+ }
+
+ if(d&&d.run){
+ alert("ダンジョンから帰還してください。");
+ return;
+ }
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+ render();
+}
+
+launch.onclick=open;
+
+function buy(i){
+ const g=goods[i];
+
+ if(a.items.includes(g[0]))return;
+
+ if(a.gold<g[4]){
+ alert("ゴールドが足りません。");
+ return;
+ }
+
+ if(!confirm(g[0]+"を購入しますか？"))return;
+
+ a.gold-=g[4];
+ a.items.push(g[0]);
+
+ shop.log=g[0]+"を購入しました！";
+
+ saveShop();
+ render();
+}
+
+function upgrade(i){
+ const g=goods[i];
+ if(!a.items.includes(g[0]))return;
+
+ const lv=shop.upgrades[g[0]]||0;
+
+ if(lv>=10)return;
+
+ const cost=Math.floor(
+ g[4]*.5*(lv+1)
+ );
+
+ if(a.gold<cost){
+ alert("ゴールドが足りません。");
+ return;
+ }
+
+ if(!confirm(
+ g[0]+"を"+cost+"Gで強化しますか？"
+ ))return;
+
+ a.gold-=cost;
+ shop.upgrades[g[0]]=lv+1;
+
+ shop.log=g[0]+" +"+(lv+1)+
+ "への強化に成功しました！";
+
+ saveShop();
+ render();
+}
+
+function equip(i){
+ const g=goods[i];
+
+ if(!a.items.includes(g[0]))return;
+
+ a[g[2]]=g[0];
+ shop.log=g[0]+"を装備しました！";
+
+ saveShop();
+ render();
+}
+
+function render(){
+ let html=`
+ <h1 style="text-align:center;font-size:26px">
+ 装備ショップ
+ </h1>
+
+ <div class="panel">
+ <div class="shopIcon">🏪</div>
+ <p style="text-align:center">
+ 所持金
+ </p>
+ <h1 style="text-align:center;color:#ffda78">
+ ${a.gold}G
+ </h1>
+ <p>武器：${a.weapon||"なし"}</p>
+ <p>防具：${a.armor||"なし"}</p>
+ </div>
+
+ <p class="shopLog">${shop.log}</p>
+
+ <div class="shopGrid">
+ <button id="shopWeapon">
+ ⚔ 武器
+ </button>
+ <button id="shopArmor">
+ 🛡 防具
+ </button>
+ </div>`;
+
+ goods.forEach((g,i)=>{
+ if(g[2]!==category)return;
+
+ const owned=a.items.includes(g[0]);
+ const lv=shop.upgrades[g[0]]||0;
+ const cost=Math.floor(g[4]*.5*(lv+1));
+ const equipped=a[g[2]]===g[0];
+
+ html+=`
+ <div class="shopCard ${g[1]}">
+
+ <div class="shopIcon">
+ ${g[2]==="weapon"?"⚔️":"🛡️"}
+ </div>
+
+ <h2>
+ ${g[0]} ${lv?"+"+lv:""}
+ </h2>
+
+ <p>レア度：${g[1]}</p>
+
+ <p>
+ ${g[2]==="weapon"?"攻撃力":"防御力"}
+ +${g[3]+lv*2}
+ </p>
+
+ ${owned?`
+
+ <p>所持済み</p>
+
+ <button id="shopEquip${i}"
+ ${equipped?"disabled":""}>
+ ${equipped?"装備中":"装備する"}
+ </button>
+
+ <button id="shopUpgrade${i}"
+ ${lv>=10||a.gold<cost?"disabled":""}>
+ ${lv>=10?
+ "最大強化済み":
+ "強化する "+cost+"G"}
+ </button>
+
+ `:`
+
+ <p class="shopPrice">
+ 価格：${g[4]}G
+ </p>
+
+ <button id="shopBuy${i}"
+ ${a.gold<g[4]?"disabled":""}>
+ 購入する
+ </button>
+
+ `}
+
+ </div>`;
+ });
+
+ html+=`
+ <div class="panel">
+ <h2>装備強化について</h2>
+ <p>最大強化：+10</p>
+ <p>強化成功率：100%</p>
+ <p>1回の強化で能力値+2</p>
+ </div>
+
+ <button id="shopExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="sub" style="text-align:center">
+ 異世界転生くじ Ver.6.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ function bind(id,fn){
+ const b=document.getElementById(id);
+ if(b)b.onclick=fn;
+ }
+
+ bind("shopWeapon",()=>{
+ category="weapon";
+ render();
+ });
+
+ bind("shopArmor",()=>{
+ category="armor";
+ render();
+ });
+
+ goods.forEach((g,i)=>{
+ bind("shopBuy"+i,()=>buy(i));
+ bind("shopUpgrade"+i,()=>upgrade(i));
+ bind("shopEquip"+i,()=>equip(i));
+ });
+
+ bind("shopExit",()=>{
+ saveShop();
+ location.reload();
+ });
+}
+
+window.equipmentUpgradeBonus=function(name){
+ const s=read(SK);
+ return ((s&&s.upgrades&&s.upgrades[name])||0)*2;
+};
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.6.0 冒険者の鍛冶屋<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
 })();
 </script>
