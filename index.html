@@ -1,0 +1,278 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>異世界転生くじ</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at top,#30234f,#100e20 70%);
+ color:#f5e9ce;
+ font-family:serif;
+ min-height:100vh;
+}
+main{max-width:480px;margin:auto;padding:24px 16px}
+header{text-align:center;padding:20px 0}
+h1{font-size:32px;letter-spacing:3px;margin:12px 0}
+h2{font-size:20px}
+p{line-height:1.7}
+.sub{color:#b6a8d1;font-size:13px}
+.portal{
+ width:120px;height:120px;margin:15px auto;
+ border:2px solid #d9bd78;border-radius:50%;
+ display:grid;place-items:center;font-size:58px;
+ box-shadow:0 0 35px #8862db,inset 0 0 25px #8862db;
+}
+.portal.spin{animation:spin .65s ease}
+@keyframes spin{
+ 50%{transform:rotate(180deg) scale(1.2);filter:brightness(2)}
+ 100%{transform:rotate(360deg)}
+}
+button{
+ width:100%;padding:16px;margin:8px 0;
+ border:1px solid #d9bd78;border-radius:10px;
+ background:#29213f;color:#f5e9ce;
+ font-size:16px;font-weight:bold;cursor:pointer;
+}
+.primary{
+ background:linear-gradient(135deg,#f0d89b,#ad8644);
+ color:#21182c;font-size:20px;
+}
+button:disabled{opacity:.5}
+.panel{
+ background:#211c35;border:1px solid #514366;
+ border-radius:14px;padding:16px;margin:12px 0;
+}
+.item{
+ border:1px solid currentColor;border-radius:10px;
+ padding:14px;margin:10px 0;text-align:center;
+}
+.label{font-size:12px;color:#c4b8d5}
+.name{font-size:23px;font-weight:bold;margin:8px}
+.N{color:#b5b5c1}
+.R{color:#77baff}
+.SR{color:#c29aff}
+.SSR{color:#ffda78}
+.UR{color:#ff83bf;box-shadow:0 0 16px #ff83bf55}
+.stats{display:flex;justify-content:space-around;text-align:center}
+.stats strong{display:block;font-size:24px}
+progress{width:100%;accent-color:#d9bd78}
+details{margin:12px 0}
+summary{cursor:pointer;padding:10px}
+.entry{padding:7px;border-bottom:1px solid #ffffff15}
+.locked{color:#82788f}
+footer{text-align:center;font-size:11px;color:#a99abb;padding:20px}
+#notice{text-align:center;min-height:24px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="portal" id="portal">✧</div>
+<div class="sub">REINCARNATION GACHA</div>
+<h1>異世界転生くじ</h1>
+<p class="sub">ようこそ、転生管理局へ。<br>
+あなたの新たな人生を決定します。</p>
+</header>
+
+<div class="panel stats">
+<div><span class="label">転生回数</span><strong id="count">0</strong></div>
+<div><span class="label">図鑑達成率</span><strong id="rate">0%</strong></div>
+</div>
+
+<button class="primary" id="draw">異世界に転生する</button>
+<div id="notice" aria-live="polite"></div>
+<section id="result" aria-live="polite"></section>
+<button id="share" hidden>転生結果を共有する</button>
+
+<div class="panel">
+<h2>転生図鑑</h2>
+<progress id="progress" value="0" max="100"></progress>
+<p id="collectionCount" class="sub"></p>
+<div id="collection"></div>
+</div>
+
+<div class="panel">
+<h2>排出確率</h2>
+<p class="N">N：50%</p>
+<p class="R">R：30%</p>
+<p class="SR">SR：15%</p>
+<p class="SSR">SSR：4.5%</p>
+<p class="UR">UR：0.5%</p>
+<p class="sub">各項目で個別に抽選されます。</p>
+</div>
+<footer>
+異世界転生くじ Ver.1.0<br>
+完全無料・課金なし<br>
+記録はお使いのブラウザに保存されます。
+</footer>
+</main>
+
+<script>
+const data={
+"種族":{
+N:["人間","スライム","ゴブリン","スケルトン"],
+R:["獣人","エルフ","ドワーフ","リザードマン"],
+SR:["魔族","吸血鬼","精霊","人魚"],
+SSR:["竜人","天使","フェニックス"],
+UR:["神族","始祖竜","世界樹の化身"]
+},
+"職業":{
+N:["農民","料理人","村人","清掃員","宿屋の店員"],
+R:["冒険者","商人","鍛冶師","魔法使い","盗賊"],
+SR:["聖騎士","錬金術師","召喚士","暗殺者"],
+SSR:["勇者","大賢者","竜騎士","聖女"],
+UR:["魔王","転生管理者","創造神"]
+},
+"固有スキル":{
+N:["早起き","掃除","料理上手","言語理解","昼寝"],
+R:["鑑定","収納魔法","気配察知","自動回復"],
+SR:["瞬間移動","経験値10倍","魔物使役","未来予知"],
+SSR:["時間停止","絶対防御","不老不死","能力複製"],
+UR:["世界改変","無限創造","因果逆転"]
+},
+"転生先":{
+N:["辺境の村","小さな島","草原","港町"],
+R:["王都","魔法学園","獣人の国","地下都市"],
+SR:["天空都市","魔界","精霊の森"],
+SSR:["竜の楽園","神々の庭園"],
+UR:["世界の始まり","時の狭間"]
+}
+};
+
+const tiers=[
+["N",50],["R",30],["SR",15],
+["SSR",4.5],["UR",0.5]
+];
+
+let save={count:0,owned:{},last:null};
+try{
+ const old=JSON.parse(localStorage.getItem("isekai-v1"));
+ if(old)save=old;
+}catch(e){}
+
+const $=id=>document.getElementById(id);
+
+function lottery(group){
+ let n=Math.random()*100;
+ let rank="UR";
+ for(const [r,p] of tiers){
+  n-=p;
+  if(n<0){rank=r;break}
+ }
+ const pool=group[rank];
+ return {rank,name:pool[Math.floor(Math.random()*pool.length)]};
+}
+
+function titleOf(r){
+ if(r["種族"].name==="スライム" &&
+ r["職業"].name==="魔王")return "史上最弱の魔王";
+ if(r["種族"].name==="神族" &&
+ r["職業"].name==="農民")return "神様の田舎暮らし";
+ if(r["職業"].name==="勇者" &&
+ r["固有スキル"].name==="昼寝")return "眠れる救世主";
+ if(r["職業"].name==="料理人" &&
+ r["種族"].name==="獣人")return "野生の料理人";
+ const ur=Object.values(r).filter(x=>x.rank==="UR").length;
+ if(ur===4)return "世界を超越せし者";
+ if(ur>=2)return "運命に選ばれし者";
+ if(ur===1)return "伝説の転生者";
+ if(Object.values(r).every(x=>x.rank==="N"))
+ return "平凡こそ至高";
+ return "新たなる旅人";
+}
+
+function persist(){
+ try{
+ localStorage.setItem("isekai-v1",JSON.stringify(save));
+ }catch(e){
+ $("notice").textContent="記録を保存できませんでした";
+ }
+}
+
+function render(){
+ $("count").textContent=save.count;
+ let total=0,owned=0,html="";
+ for(const [category,group] of Object.entries(data)){
+ html+="<details><summary>"+category+"</summary>";
+ for(const [rank,names] of Object.entries(group)){
+ for(const name of names){
+ total++;
+ const found=save.owned[category+":"+name];
+ if(found)owned++;
+ html+='<div class="entry '+(found?rank:"locked")+'">'+
+ rank+"　"+(found?name:"？？？")+"</div>";
+ }
+ }
+ html+="</details>";
+ }
+ const rate=Math.floor(owned/total*100);
+ $("rate").textContent=rate+"%";
+ $("progress").value=rate;
+ $("collectionCount").textContent=owned+" / "+total+" 種類発見";
+ $("collection").innerHTML=html;
+ if(!save.last)return;
+ let result='<div class="panel"><h2>転生結果 No.'+save.count+'</h2>';
+ for(const [category,item] of Object.entries(save.last)){
+ result+='<div class="item '+item.rank+'">'+
+ '<div class="label">'+category+'</div>'+
+ '<div class="name">'+item.name+'</div>'+
+ '<strong>'+item.rank+'</strong></div>';
+ }
+ result+='<div style="text-align:center"><p class="label">獲得称号</p><h2>'+
+ titleOf(save.last)+'</h2></div></div>';
+ $("result").innerHTML=result;
+ $("share").hidden=false;
+ $("draw").textContent="もう一度転生する";
+}
+
+$("draw").onclick=()=>{
+ $("draw").disabled=true;
+ $("portal").classList.add("spin");
+ $("notice").textContent="転生先を決定しています…";
+ setTimeout(()=>{
+ const result={};
+ let fresh=0;
+ for(const [category,group] of Object.entries(data)){
+ const item=lottery(group);
+ result[category]=item;
+ const key=category+":"+item.name;
+ if(!save.owned[key])fresh++;
+ save.owned[key]=true;
+ }
+ save.count++;
+ save.last=result;
+ $("notice").textContent=fresh?"新規発見 "+fresh+"種類！":"転生完了！";
+ persist();
+ render();
+ $("portal").classList.remove("spin");
+ $("draw").disabled=false;
+ },650);
+};
+
+$("share").onclick=async()=>{
+ if(!save.last)return;
+ const text="【異世界転生くじ】\n"+
+ Object.entries(save.last).map(([k,v])=>k+"："+v.name+"（"+v.rank+"）").join("\n")+
+ "\n称号："+titleOf(save.last)+
+ "\n#異世界転生くじ\n"+location.href;
+ try{
+ if(navigator.share){
+ await navigator.share({title:"異世界転生くじ",text});
+ }else if(navigator.clipboard){
+ await navigator.clipboard.writeText(text);
+ $("notice").textContent="転生結果をコピーしました！";
+ }else{
+ window.prompt("転生結果をコピー",text);
+ }
+ }catch(e){
+ if(e.name!=="AbortError")window.prompt("転生結果をコピー",text);
+ }
+};
+render();
+</script>
+</body>
+</html>
