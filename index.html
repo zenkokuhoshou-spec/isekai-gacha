@@ -7938,3 +7938,742 @@ showHome();
 
 })();
 </script>
+
+<script>
+(()=>{
+const BK="isekai-backup-v18";
+
+const keys=[
+ "isekai-v1",
+ "isekai-adventure-v3",
+ "isekai-dungeon-v4",
+ "isekai-pets-v5",
+ "isekai-shop-v6",
+ "isekai-guild-v7",
+ "isekai-craft-v8",
+ "isekai-job-v9",
+ "isekai-abyss-v11",
+ "isekai-achievements-v12",
+ "isekai-rebirth-v13",
+ "isekai-casino-v14",
+ "isekai-merchant-v15",
+ "isekai-land-v16",
+ BK
+];
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const main=document.querySelector("main");
+const home=document.getElementById("homeV17");
+
+if(!main||!home)return;
+if(document.getElementById("backupScreen"))return;
+
+const css=document.createElement("style");
+
+css.textContent=`
+#backupScreen{
+ color:#f5f0ff;
+ padding:8px 0 30px;
+}
+
+#backupScreen .backupCard{
+ padding:16px;
+ margin:14px 0;
+ background:#211c35;
+ border:1px solid #82749b;
+ border-radius:14px;
+}
+
+#backupScreen .backupCenter{
+ text-align:center;
+}
+
+#backupScreen .backupGold{
+ color:#ffda78;
+}
+
+#backupScreen .backupGood{
+ color:#8de5a2;
+}
+
+#backupScreen .backupWarning{
+ color:#ffb88c;
+ font-size:13px;
+ line-height:1.8;
+}
+
+#backupScreen textarea{
+ width:100%;
+ box-sizing:border-box;
+ min-height:120px;
+ padding:12px;
+ background:#151225;
+ color:#f5f0ff;
+ border:1px solid #82749b;
+ border-radius:10px;
+ font-size:14px;
+ overflow-wrap:anywhere;
+}
+
+#backupScreen .backupLog{
+ background:#151225;
+ padding:14px;
+ border-radius:10px;
+ line-height:1.8;
+}
+
+#backupLaunchV18{
+ width:100%;
+ margin:16px 0;
+ padding:18px;
+ border:1px solid #82749b;
+ border-radius:14px;
+ background:#302744;
+ color:#f5f0ff;
+ font-size:16px;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.id="backupLaunchV18";
+launch.textContent="⚙️ セーブ・設定";
+
+home.appendChild(launch);
+
+const screen=document.createElement("section");
+
+screen.id="backupScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let log="大切な冒険の記録を保存しよう。";
+let generated="";
+
+function open(){
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+
+ window.scrollTo(0,0);
+}
+
+launch.onclick=open;
+
+function getKeys(){
+ const result=new Set(keys);
+
+ for(let i=0;i<localStorage.length;i++){
+
+ const k=localStorage.key(i);
+
+ if(k&&k.startsWith("isekai-")){
+ result.add(k);
+ }
+
+ }
+
+ return Array.from(result);
+}
+
+function collectData(){
+
+ const data={};
+
+ getKeys().forEach(k=>{
+
+ const value=localStorage.getItem(k);
+
+ if(value!==null){
+ data[k]=value;
+ }
+
+ });
+
+ return {
+ game:"ISEKAI-GACHA",
+ format:1,
+ version:18,
+ date:new Date().toISOString(),
+ data:data
+ };
+
+}
+
+function encode(obj){
+
+ const bytes=new TextEncoder()
+ .encode(JSON.stringify(obj));
+
+ let binary="";
+
+ for(const b of bytes){
+ binary+=String.fromCharCode(b);
+ }
+
+ return "ISEKAI18:"+btoa(binary);
+
+}
+
+function decode(text){
+
+ const clean=text.trim();
+
+ if(clean.startsWith("ISEKAI18:")){
+
+ const binary=atob(clean.slice(9));
+
+ const bytes=Uint8Array.from(
+ binary,
+ c=>c.charCodeAt(0)
+ );
+
+ return JSON.parse(
+ new TextDecoder().decode(bytes)
+ );
+
+ }
+
+ return JSON.parse(clean);
+
+}
+
+function generate(){
+
+ write(BK,{
+ lastBackup:new Date().toISOString()
+ });
+
+ generated=encode(collectData());
+
+ log="引き継ぎコードを作成しました。";
+
+ render();
+
+}
+
+async function copyCode(){
+
+ if(!generated){
+ generate();
+ }
+
+ try{
+
+ await navigator.clipboard.writeText(
+ generated
+ );
+
+ log="引き継ぎコードをコピーしました。";
+
+ render();
+
+ }catch(e){
+
+ const el=document.getElementById(
+ "backupOutput"
+ );
+
+ if(el){
+
+ el.focus();
+ el.select();
+
+ }
+
+ alert(
+ "自動コピーできませんでした。"+
+ "コードを選択してコピーしてください。"
+ );
+
+ }
+
+}
+
+function download(){
+
+ write(BK,{
+ lastBackup:new Date().toISOString()
+ });
+
+ const data=collectData();
+
+ const blob=new Blob(
+ [JSON.stringify(data,null,2)],
+ {type:"application/json"}
+ );
+
+ const url=URL.createObjectURL(blob);
+
+ const link=document.createElement("a");
+
+ link.href=url;
+
+ link.download=
+ "isekai-save-"+
+ new Date().toISOString()
+ .slice(0,10)+".json";
+
+ document.body.appendChild(link);
+
+ link.click();
+ link.remove();
+
+ setTimeout(()=>{
+ URL.revokeObjectURL(url);
+ },1000);
+
+ log="バックアップファイルを出力しました。";
+
+ render();
+
+}
+
+function validate(obj){
+
+ if(!obj||obj.game!=="ISEKAI-GACHA"){
+ throw new Error("別のゲームのデータです。");
+ }
+
+ if(obj.format!==1){
+ throw new Error("未対応の保存形式です。");
+ }
+
+ if(!obj.data||
+ typeof obj.data!=="object"||
+ Array.isArray(obj.data)){
+ throw new Error("保存データがありません。");
+ }
+
+ const entries=Object.entries(obj.data);
+
+ if(entries.length===0||entries.length>100){
+ throw new Error("データ件数が不正です。");
+ }
+
+ if(!obj.data["isekai-v1"]&&
+ !obj.data["isekai-adventure-v3"]){
+ throw new Error("基本データがありません。");
+ }
+
+ entries.forEach(([k,v])=>{
+
+ if(!/^isekai-[a-zA-Z0-9-]+$/.test(k)){
+ throw new Error("不正な保存項目です。");
+ }
+
+ if(typeof v!=="string"){
+ throw new Error("保存形式が不正です。");
+ }
+
+ const parsed=JSON.parse(v);
+
+ if(!parsed||
+ typeof parsed!=="object"||
+ Array.isArray(parsed)){
+ throw new Error("保存内容が不正です。");
+ }
+
+ });
+
+ const a=JSON.parse(
+ obj.data["isekai-adventure-v3"]||"{}"
+ );
+
+ if(a.hero){
+
+ const h=a.hero;
+
+ if(!Number.isFinite(h.lv)||h.lv<1||
+ !Number.isFinite(h.maxHp)||h.maxHp<1||
+ !Number.isFinite(h.hp)||
+ !Number.isFinite(h.maxMp)||
+ !Number.isFinite(h.mp)||
+ !Number.isFinite(h.atk)||
+ !Number.isFinite(h.def)||
+ !Number.isFinite(h.mag)||
+ !Number.isFinite(h.luck)){
+ throw new Error("冒険者データが不正です。");
+ }
+
+ }
+
+ return obj;
+
+}
+
+function restore(text){
+
+ try{
+
+ const obj=validate(decode(text));
+
+ const a=JSON.parse(
+ obj.data["isekai-adventure-v3"]||"{}"
+ );
+
+ const level=a.hero?
+ "Lv."+a.hero.lv:
+ "冒険者未登録";
+
+ if(!confirm(
+ "バックアップを復元しますか？\n"+
+ "冒険者："+level+"\n"+
+ "現在のゲームデータは上書きされます。"
+ ))return;
+
+ const old=collectData().data;
+
+ try{
+
+ getKeys().forEach(k=>{
+ localStorage.removeItem(k);
+ });
+
+ Object.entries(obj.data).forEach(([k,v])=>{
+ localStorage.setItem(k,v);
+ });
+
+ }catch(e){
+
+ getKeys().forEach(k=>{
+ localStorage.removeItem(k);
+ });
+
+ Object.entries(old).forEach(([k,v])=>{
+ localStorage.setItem(k,v);
+ });
+
+ throw new Error(
+ "保存に失敗しました。"
+ );
+
+ }
+
+ alert("セーブデータを復元しました。");
+
+ location.reload();
+
+ }catch(e){
+
+ alert(
+ "復元できませんでした。\n"+
+ e.message
+ );
+
+ }
+
+}
+
+function restoreCode(){
+
+ const el=document.getElementById(
+ "backupInput"
+ );
+
+ if(!el.value.trim()){
+
+ alert("引き継ぎコードを入力してください。");
+
+ return;
+
+ }
+
+ restore(el.value);
+
+}
+
+async function restoreFile(file){
+
+ if(!file)return;
+
+ if(file.size>5000000){
+
+ alert("ファイルサイズが大きすぎます。");
+
+ return;
+
+ }
+
+ try{
+
+ const text=await file.text();
+
+ restore(text);
+
+ }catch(e){
+
+ alert("ファイルを読み込めませんでした。");
+
+ }
+
+}
+
+function render(){
+
+ const a=read("isekai-adventure-v3");
+ const r=read("isekai-rebirth-v13");
+ const t=read("isekai-achievements-v12");
+ const b=read(BK);
+
+ const h=a.hero;
+
+ const size=new Blob(
+ [JSON.stringify(collectData())]
+ ).size;
+
+ const date=b.lastBackup?
+ new Date(b.lastBackup)
+ .toLocaleString("ja-JP"):
+ "まだバックアップしていません";
+
+ screen.innerHTML=`
+ <h1 class="backupCenter">
+ ⚙️ セーブ・設定
+ </h1>
+
+ <div class="backupCard backupCenter">
+
+ <div style="font-size:54px">
+ 💾
+ </div>
+
+ <h2 class="backupGold">
+ セーブデータ
+ </h2>
+
+ <p>
+ ${h?"冒険者 Lv."+Number(h.lv):
+ "冒険者未登録"}
+ </p>
+
+ <p>
+ 所持金：${Number(a.gold)||0}G
+ </p>
+
+ <p>
+ 討伐数：${Number(a.wins)||0}体
+ </p>
+
+ <p>
+ 再転生：${Number(r.count)||0}回
+ </p>
+
+ <p>
+ 実績：
+ ${Object.values(t.unlocked||{})
+ .filter(Boolean).length}/30
+ </p>
+
+ <p>
+ データ容量：
+ ${(size/1024).toFixed(1)}KB
+ </p>
+
+ </div>
+
+ <p class="backupLog"
+ id="backupLog"></p>
+
+ <div class="backupCard">
+
+ <h2>📤 バックアップ</h2>
+
+ <p>
+ 最終バックアップ：
+ </p>
+
+ <p class="backupGold"
+ id="backupDate"></p>
+
+ <button id="backupDownload">
+ セーブファイルを保存
+ </button>
+
+ <button id="backupGenerate">
+ 引き継ぎコードを発行
+ </button>
+
+ <textarea
+ id="backupOutput"
+ readonly
+ placeholder="ここに引き継ぎコードが表示されます。">
+ </textarea>
+
+ <button id="backupCopy">
+ コードをコピー
+ </button>
+
+ <p class="backupWarning">
+ ファイルやコードは、
+ メモ帳やクラウドなど、
+ ゲームとは別の場所に保存してください。
+ </p>
+
+ </div>
+
+ <div class="backupCard">
+
+ <h2>📥 データ復元</h2>
+
+ <p>
+ 保存したファイル、
+ または引き継ぎコードから
+ 冒険の記録を復元できます。
+ </p>
+
+ <textarea
+ id="backupInput"
+ placeholder="引き継ぎコードを貼り付け">
+ </textarea>
+
+ <button id="backupRestore">
+ コードから復元
+ </button>
+
+ <p>または</p>
+
+ <input type="file"
+ id="backupFile"
+ accept=".json,.txt"
+ style="display:none">
+
+ <button id="backupSelectFile">
+ 保存ファイルを選択
+ </button>
+
+ <p class="backupWarning">
+ ⚠️ 復元すると現在のゲームデータが
+ 上書きされます。
+ 事前にバックアップしてください。
+ </p>
+
+ </div>
+
+ <div class="backupCard">
+
+ <h2>ℹ️ セーブについて</h2>
+
+ <p>通常プレイは自動保存されます。</p>
+
+ <p>
+ セーブデータは現在使用している
+ ブラウザ内に保存されています。
+ </p>
+
+ <p>
+ 機種変更やブラウザ変更の際は、
+ バックアップをご利用ください。
+ </p>
+
+ <p>
+ サーバーへの自動保存や
+ アカウント同期はありません。
+ </p>
+
+ </div>
+
+ <button id="backupExit">
+ ホームに戻る
+ </button>
+
+ <p class="backupCenter">
+ 異世界転生くじ Ver.18.0
+ </p>`;
+
+ document.getElementById(
+ "backupLog"
+ ).textContent=log;
+
+ document.getElementById(
+ "backupDate"
+ ).textContent=date;
+
+ document.getElementById(
+ "backupOutput"
+ ).value=generated;
+
+ document.getElementById(
+ "backupDownload"
+ ).onclick=download;
+
+ document.getElementById(
+ "backupGenerate"
+ ).onclick=generate;
+
+ document.getElementById(
+ "backupCopy"
+ ).onclick=copyCode;
+
+ document.getElementById(
+ "backupRestore"
+ ).onclick=restoreCode;
+
+ document.getElementById(
+ "backupSelectFile"
+ ).onclick=()=>{
+
+ document.getElementById(
+ "backupFile"
+ ).click();
+
+ };
+
+ document.getElementById(
+ "backupFile"
+ ).onchange=e=>{
+
+ restoreFile(e.target.files[0]);
+
+ };
+
+ document.getElementById(
+ "backupExit"
+ ).onclick=()=>location.reload();
+
+}
+
+const version=home.querySelector(
+ ".homeVersion"
+);
+
+if(version){
+
+ version.innerHTML=
+ "異世界転生くじ Ver.18.0<br>"+
+ "完全無料・課金なし<br>"+
+ "バックアップ機能搭載";
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer){
+
+ footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.18.0 セーブ・設定<br>"+
+ "完全無料・課金なし";
+
+}
+
+})();
+</script>
