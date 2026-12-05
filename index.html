@@ -5167,3 +5167,423 @@ if(footer)footer.innerHTML=
 
 })();
 </script>
+
+<script>
+(()=>{
+const AK="isekai-adventure-v3";
+const RK="isekai-rebirth-v13";
+
+function read(k){
+ try{
+ return JSON.parse(localStorage.getItem(k))||{};
+ }catch(e){
+ return {};
+ }
+}
+
+function write(k,v){
+ localStorage.setItem(k,JSON.stringify(v));
+}
+
+const main=document.querySelector("main");
+const tabs=document.querySelector(".advTabs");
+
+if(!main||!tabs)return;
+
+let r=Object.assign({
+ count:0,
+ highestLv:0,
+ history:[],
+ log:"魂を磨き、新たな人生へ。"
+},read(RK));
+
+const css=document.createElement("style");
+
+css.textContent=`
+#rebirthScreen .rebirthCard{
+ padding:16px;
+ margin:12px 0;
+ border:1px solid #b49bdb;
+ border-radius:14px;
+ background:#211c35;
+}
+#rebirthScreen .rebirthCenter{
+ text-align:center;
+}
+#rebirthScreen .rebirthIcon{
+ font-size:64px;
+ text-align:center;
+}
+#rebirthScreen .rebirthGold{
+ color:#ffda78;
+}
+#rebirthScreen .rebirthGood{
+ color:#8de5a2;
+}
+#rebirthScreen .rebirthBad{
+ color:#ff9090;
+}
+#rebirthScreen .rebirthLog{
+ background:#151225;
+ padding:14px;
+ border-radius:10px;
+ line-height:1.8;
+}
+`;
+
+document.head.appendChild(css);
+
+const launch=document.createElement("button");
+
+launch.textContent="🌌 再転生の祭壇";
+
+tabs.after(launch);
+
+const screen=document.createElement("section");
+
+screen.id="rebirthScreen";
+screen.style.display="none";
+
+main.appendChild(screen);
+
+let a=null;
+
+function open(){
+ a=read(AK);
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(!a.hero){
+ alert("先に冒険者を登録してください。");
+ return;
+ }
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ alert("戦闘を終えてください。");
+ return;
+ }
+
+ if(d.run||b.run){
+ alert("迷宮から帰還してください。");
+ return;
+ }
+
+ r.highestLv=Math.max(
+ r.highestLv,
+ a.hero.lv
+ );
+
+ write(RK,r);
+
+ Array.from(main.children).forEach(n=>{
+ if(n!==screen)n.style.display="none";
+ });
+
+ screen.style.display="block";
+
+ render();
+}
+
+launch.onclick=open;
+
+function canRebirth(){
+ return a.hero.lv>=50
+ &&a.gold>=10000;
+}
+
+function rankValue(v){
+ const rank=typeof v==="object"&&v?
+ v.rank:"N";
+
+ return {
+ N:1,
+ R:2,
+ SR:3,
+ SSR:4,
+ UR:5
+ }[rank]||1;
+}
+
+function rebirth(){
+ a=read(AK);
+
+ if(!a.hero||!canRebirth())return;
+
+ const d=read("isekai-dungeon-v4");
+ const b=read("isekai-abyss-v11");
+
+ if(d.run||b.run)return;
+
+ if(a.enemy&&a.enemy.hp>0&&a.hero.hp>0){
+ return;
+ }
+
+ if(!confirm(
+ "再転生するとLv.1に戻ります。"+
+ "転職・スキル・秘薬による能力強化も"+
+ "初期化されます。"+
+ "本当に再転生しますか？"
+ ))return;
+
+ const h=a.hero;
+
+ r.highestLv=Math.max(
+ r.highestLv,h.lv
+ );
+
+ r.count++;
+
+ r.history.unshift({
+ count:r.count,
+ level:h.lv,
+ date:new Date().toLocaleDateString("ja-JP")
+ });
+
+ r.history=r.history.slice(0,30);
+
+ const originalJob=h.originalJob||h.job;
+
+ const rr=rankValue(h.race);
+ const jr=rankValue(originalJob);
+ const sr=rankValue(h.skill);
+
+ const n=r.count;
+
+ const next=Object.assign({},h,{
+ job:originalJob,
+ lv:1,
+ xp:0,
+ maxHp:80+rr*20+n*50,
+ maxMp:20+sr*10+n*20,
+ atk:10+jr*5+n*10,
+ def:3+rr*3+n*10,
+ mag:8+sr*6+n*10,
+ luck:rr+jr+sr+n*5,
+ jobStage:0,
+ rebirthCount:n
+ });
+
+ delete next.advancedJob;
+ delete next.originalJob;
+ delete next.skillTree;
+
+ next.hp=next.maxHp;
+ next.mp=next.maxMp;
+
+ a.hero=next;
+ a.enemy=null;
+ a.gold-=10000;
+
+ a.log="新たな人生が始まった。";
+
+ r.log="第"+r.count+
+ "回の再転生に成功しました！";
+
+ write(AK,a);
+ write(RK,r);
+
+ render();
+}
+
+function check(ok,label){
+ return `
+ <p class="${ok?"rebirthGood":"rebirthBad"}">
+ ${ok?"✅":"❌"} ${label}
+ </p>`;
+}
+
+function render(){
+ a=read(AK);
+
+ if(!a.hero)return;
+
+ const h=a.hero;
+ const n=r.count;
+
+ let html=`
+ <h1 class="rebirthCenter">
+ 🌌 再転生の祭壇
+ </h1>
+
+ <div class="rebirthCard rebirthCenter">
+
+ <div class="rebirthIcon">
+ 🌌
+ </div>
+
+ <p>累計再転生回数</p>
+
+ <h1 class="rebirthGold">
+ ${n} 回
+ </h1>
+
+ <p>最高記録：Lv.${r.highestLv}</p>
+
+ <p>現在のレベル：Lv.${h.lv}</p>
+
+ <p>所持金：${a.gold}G</p>
+
+ </div>
+
+ <p class="rebirthLog">
+ ${r.log}
+ </p>
+
+ <div class="rebirthCard">
+
+ <h2>✨ 再転生の累計ボーナス</h2>
+
+ <p>最大HP +${n*50}</p>
+ <p>最大MP +${n*20}</p>
+ <p>攻撃力 +${n*10}</p>
+ <p>防御力 +${n*10}</p>
+ <p>魔力 +${n*10}</p>
+ <p>運 +${n*5}</p>
+
+ <p>
+ 上記は累計再転生回数に応じた
+ 再転生時のボーナスです。
+ </p>
+
+ </div>
+
+ <div class="rebirthCard">
+
+ <h2>次の再転生ボーナス</h2>
+
+ <p class="rebirthGood">
+ 最大HP +50
+ </p>
+
+ <p class="rebirthGood">
+ 最大MP +20
+ </p>
+
+ <p class="rebirthGood">
+ 攻撃力 +10
+ </p>
+
+ <p class="rebirthGood">
+ 防御力 +10
+ </p>
+
+ <p class="rebirthGood">
+ 魔力 +10
+ </p>
+
+ <p class="rebirthGood">
+ 運 +5
+ </p>
+
+ </div>
+
+ <div class="rebirthCard">
+
+ <h2>再転生条件</h2>
+
+ ${check(
+ h.lv>=50,
+ "レベル50以上"
+ )}
+
+ ${check(
+ a.gold>=10000,
+ "10000G以上"
+ )}
+
+ <button id="rebirthStart"
+ ${canRebirth()?"":"disabled"}>
+
+ ${canRebirth()?
+ "再転生する":
+ "再転生条件未達成"}
+
+ </button>
+
+ </div>
+
+ <div class="rebirthCard">
+
+ <h2>引き継がれるもの</h2>
+
+ <p>✅ 種族・基本職・固有スキル</p>
+ <p>✅ 装備・装備強化値</p>
+ <p>✅ 仲間の魔物</p>
+ <p>✅ ギルドランク</p>
+ <p>✅ 素材・所持アイテム</p>
+ <p>✅ 実績・攻略記録</p>
+ <p>✅ 残りのゴールド</p>
+
+ <h2>初期化されるもの</h2>
+
+ <p>⚠️ レベル・経験値</p>
+ <p>⚠️ 上位職・最上位職</p>
+ <p>⚠️ スキルツリー</p>
+ <p>⚠️ 秘薬などの能力強化</p>
+
+ </div>
+
+ <div class="rebirthCard">
+
+ <h2>現在の基礎能力値</h2>
+
+ <p>最大HP：${h.maxHp}</p>
+ <p>最大MP：${h.maxMp}</p>
+ <p>攻撃力：${h.atk}</p>
+ <p>防御力：${h.def}</p>
+ <p>魔力：${h.mag}</p>
+ <p>運：${h.luck}</p>
+
+ </div>
+
+ <div class="rebirthCard">
+
+ <h2>📖 再転生の記録</h2>
+
+ ${r.history.length===0?
+ "<p>まだ再転生していません。</p>":
+ r.history.map(v=>`
+ <p>
+ 第${v.count}回：
+ Lv.${v.level}から再転生
+ <br>${v.date}
+ </p>
+ `).join("")}
+
+ </div>
+
+ <button id="rebirthExit">
+ メイン画面に戻る
+ </button>
+
+ <p class="rebirthCenter">
+ 異世界転生くじ Ver.13.0
+ </p>`;
+
+ screen.innerHTML=html;
+
+ document.getElementById(
+ "rebirthStart"
+ ).onclick=rebirth;
+
+ document.getElementById(
+ "rebirthExit"
+ ).onclick=()=>{
+
+ location.reload();
+
+ };
+
+}
+
+const footer=document.querySelector("footer");
+
+if(footer)footer.innerHTML=
+ "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.13.0 再転生の祭壇<br>"+
+ "完全無料・課金なし<br>"+
+ "記録はブラウザに保存されます。";
+
+})();
+</script>
