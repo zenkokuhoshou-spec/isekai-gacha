@@ -784,8 +784,23 @@ function encounter(){
  Math.floor((a.hero.lv-1)/2),
  monsters.length-1
  );
- const m=monsters[index];
- const scale=1+Math.max(0,a.hero.lv-20)*.10;
+ // 普通の敵は現在の適正帯を中心に抽選する。格上は低確率。
+ const lv=a.hero.lv;
+ const rareMonsters=[
+  {min:3,chance:.05,row:["ミミック","📦",110,28,55,100]},
+  {min:8,chance:.02,row:["フェンリル","🐺",320,70,150,100]},
+  {min:12,chance:.01,row:["フェニックス","🔥",600,110,240,160]},
+  {min:18,chance:.001,row:["神獣","🦄",1250,180,450,320]}
+ ];
+ const roll=Math.random();
+ let cumulative=0, rare=null;
+ for(const r of rareMonsters){if(lv>=r.min){cumulative+=r.chance;if(roll<cumulative){rare=r;break;}}}
+ const normalRoll=Math.random();
+ let chosen=index;
+ if(normalRoll<.25&&index>0)chosen=index-1;
+ else if(normalRoll>=.85&&lv>=2)chosen=Math.min(index+1,monsters.length-1);
+ const m=rare?rare.row:monsters[chosen];
+ const scale=1+Math.max(0,lv-20)*.10;
  const hp=Math.floor(m[2]*scale);
  a.enemy={
  name:m[0],icon:m[1],
@@ -794,7 +809,7 @@ function encounter(){
  xp:Math.floor(m[4]*scale),
  gold:Math.floor(m[5]*scale)
  };
- a.log=a.enemy.name+"が現れた！";
+ a.log=(rare?"希少な魔物との遭遇！ ":"")+a.enemy.name+"が現れた！";
  finish();
 }
 
@@ -1509,7 +1524,7 @@ window.petCombatV42={
  motion(screen){const art=screen.querySelector('.petCombatArtV42');if(!art)return;art.classList.remove('petStrikeV42');void art.offsetWidth;art.classList.add('petStrikeV42');setTimeout(()=>art.classList.remove('petStrikeV42'),450);}
 };
 
-function victory(name){
+function victory(name,directRare=false){
  const a=read(AK);
  if(!a||!a.hero)return;
 
@@ -1546,7 +1561,7 @@ function victory(name){
  [6,.05],[5,.10],[4,.15]
  ];
 
- if(Math.random()<.25){
+ if(!directRare&&Math.random()<.25){
  for(const [i,chance] of rare){
  if(Math.random()<chance*bonus){
  index=i;
@@ -1723,7 +1738,7 @@ document.addEventListener("click",e=>{
  setTimeout(()=>{
  const after=read(AK);
  if(after&&(after.wins||0)>wins){
- toast(victory(name));
+ toast(victory(name,button.id.startsWith("adv")&&["ミミック","フェンリル","フェニックス","神獣","古代竜"].includes(name)));
  }
  },0);
 
@@ -1849,7 +1864,7 @@ function render(){
  メイン画面に戻る
  </button>
  <p class="sub" style="text-align:center">
- 異世界転生くじ Ver.42.0
+ 異世界転生くじ Ver.43.0
  </p>`;
 
  screen.innerHTML=html;
@@ -8839,7 +8854,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.42.0<br>"+
+ "異世界転生くじ Ver.43.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8851,6 +8866,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.43.0 通常冒険のランダム遭遇・希少魔物追加<br>"+
  "Ver.42.0 同行魔物の表示・援護攻撃演出追加<br>"+
  "Ver.41.0 初捕獲の専用獲得演出追加<br>"+
  "Ver.40.0 神獣の仲間画像追加<br>"+
@@ -8903,7 +8919,7 @@ panel.innerHTML=`
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
 <details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。Google AdSenseの広告タグを設置しています。広告配信の際、Googleや第三者がCookie等を利用する場合があります。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" style="color:#ffda78">Googleのサービスを使用するサイトから収集した情報の利用</a>をご覧ください。公式サイト（https://isekai-kuji.com/）ではCloudflareの自動設定によるWeb Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告配信や解析方法の変更時には、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.42.0：同行魔物の表示、援護攻撃アニメーションとダメージ内訳を追加。</p><p>Ver.41.0：初捕獲時にレア度別の獲得演出を追加。確認ボタンで閉じる。</p><p>Ver.40.0：仲間神獣の画像と待機演出を追加。</p><p>Ver.39.0：仲間フェニックスの画像と待機演出を追加。</p><p>Ver.38.0：仲間フェンリルの画像と待機演出を追加。</p><p>Ver.37.0：仲間ミミックの画像と待機演出を追加。</p><p>Ver.36.0：魔王のオリジナル画像と戦闘演出を追加。</p><p>Ver.35.0：仲間モンスターと図鑑に制作済み画像を適用。進化段階で表示サイズなどが変化。</p><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>更新履歴</summary><p>Ver.43.0：通常冒険の敵をランダム化し、ミミック・フェンリル・フェニックス・神獣との遭遇を追加。希少魔物の直接討伐時はその魔物を捕獲抽選する。</p><p>Ver.42.0：同行魔物の表示、援護攻撃アニメーションとダメージ内訳を追加。</p><p>Ver.41.0：初捕獲時にレア度別の獲得演出を追加。確認ボタンで閉じる。</p><p>Ver.40.0：仲間神獣の画像と待機演出を追加。</p><p>Ver.39.0：仲間フェニックスの画像と待機演出を追加。</p><p>Ver.38.0：仲間フェンリルの画像と待機演出を追加。</p><p>Ver.37.0：仲間ミミックの画像と待機演出を追加。</p><p>Ver.36.0：魔王のオリジナル画像と戦闘演出を追加。</p><p>Ver.35.0：仲間モンスターと図鑑に制作済み画像を適用。進化段階で表示サイズなどが変化。</p><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
