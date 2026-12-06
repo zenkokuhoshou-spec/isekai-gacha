@@ -526,6 +526,26 @@ renderExtra();
 </script>
 
 <script>
+window.combatTraitsV27={
+ strike(e,magic,damage){
+ const n=e.name; let note="";
+ if(/スライム|ジェル/.test(n)){damage*=magic?1.2:.8;note=magic?" 魔法が弱点！":" 物理耐性！";}
+ else if(/ゴーレム/.test(n)&&!magic){damage*=.65;note=" 硬い装甲！";}
+ else if(/ウルフ/.test(n)&&!magic&&Math.random()<.15){damage=0;note=" 素早く回避された！";}
+ return {damage:damage===0?0:Math.max(1,Math.floor(damage)),note};
+ },
+ counter(e,h,def,armor){
+ e.turn=(e.turn||0)+1;
+ let raw=e.atk+Math.floor(Math.random()*5),note="";
+ if(/ゴブリン/.test(e.name)&&Math.random()<.2){raw*=1.5;note=" 連続攻撃！";}
+ if(/オーク/.test(e.name)&&e.hp<=e.maxHp/2){raw*=1.35;note=" 怒りの一撃！";}
+ if(e.boss&&e.turn%3===0){raw*=1.5;note+=" ボスの強攻撃！";}
+ if(e.name==="エンペラージェル"&&e.turn%3===0){const heal=Math.min(e.maxHp-e.hp,Math.ceil(e.maxHp*.08));e.hp+=heal;note+=" 自己再生 +"+heal+"HP！";}
+ return {damage:Math.max(1,Math.floor(raw*.18),Math.floor(raw-def-armor)),note};
+ }
+};
+</script>
+<script>
 (()=>{
 const key="isekai-adventure-v3";
 let a={hero:null,enemy:null,wins:0,gold:0,items:[],weapon:null,armor:null,log:""};
@@ -536,16 +556,16 @@ try{
 
 const ranks={N:1,R:2,SR:3,SSR:4,UR:5};
 const monsters=[
- ["スライム","🟢",30,6,15,10],
- ["ゴブリン","👺",45,9,25,15],
- ["ウルフ","🐺",65,12,35,20],
- ["オーク","👹",90,16,50,30],
- ["ゴーレム","🗿",120,20,70,45],
- ["ミノタウロス","🐂",160,25,90,60],
- ["ワイバーン","🐲",210,30,120,80],
- ["リッチ","💀",280,36,160,110],
- ["古代竜","🐉",380,45,220,150],
- ["魔王","👑",550,60,350,250]
+ ["スライム","🟢",48,13,18,12],
+ ["ゴブリン","👺",85,24,30,18],
+ ["ウルフ","🐺",135,36,45,25],
+ ["オーク","👹",195,49,65,38],
+ ["ゴーレム","🗿",280,64,90,55],
+ ["ミノタウロス","🐂",390,82,120,75],
+ ["ワイバーン","🐲",530,102,160,100],
+ ["リッチ","💀",700,125,210,140],
+ ["古代竜","🐉",950,150,290,190],
+ ["魔王","👑",1300,185,450,320]
 ];
 
 const equipment=[
@@ -722,7 +742,7 @@ function encounter(){
  monsters.length-1
  );
  const m=monsters[index];
- const scale=1+Math.max(0,a.hero.lv-20)*.08;
+ const scale=1+Math.max(0,a.hero.lv-20)*.10;
  const hp=Math.floor(m[2]*scale);
  a.enemy={
  name:m[0],icon:m[1],
@@ -775,9 +795,11 @@ if(type==="magic")h.mp-=10;
 
  if(critical)damage=Math.floor(damage*1.7);
 
+ const strike=window.combatTraitsV27.strike(e,type==="magic",damage);
+ damage=strike.damage;
  e.hp=Math.max(0,e.hp-damage);
  a.log=(critical?"会心の一撃！ ":"")+
- damage+"ダメージを与えた！";
+ damage+"ダメージを与えた！"+strike.note;
 
  if(e.hp===0){
  a.wins++;
@@ -801,12 +823,10 @@ if(type==="magic")h.mp-=10;
  a.log+=" レベルアップ！ Lv."+h.lv;
  }
  }else{
- const hit=Math.max(
- 1,e.atk-h.def-bonus("armor")+
- Math.floor(Math.random()*5)
- );
+ const counter=window.combatTraitsV27.counter(e,h,h.def,bonus("armor"));
+ const hit=counter.damage;
  h.hp=Math.max(0,h.hp-hit);
- a.log+=" "+hit+"ダメージを受けた。";
+ a.log+=" "+e.name+"の反撃！ "+hit+"ダメージを受けた。"+counter.note;
  if(h.hp===0){
  a.log+=" 力尽きてしまった……。";
  }
@@ -978,16 +998,16 @@ try{
 
 const maps=[
  {name:"迷いの森",icon:"🌳",lv:1,max:5,
- boss:"エンペラージェル",hp:90,atk:14,
+ boss:"エンペラージェル",hp:230,atk:34,
  reward:100,relic:"森の守護石"},
  {name:"廃坑の迷宮",icon:"⛏️",lv:5,max:10,
- boss:"古代ゴーレム",hp:230,atk:28,
+ boss:"古代ゴーレム",hp:600,atk:64,
  reward:300,relic:"大地の結晶"},
  {name:"忘れられた神殿",icon:"🏛️",lv:10,max:15,
- boss:"堕天使",hp:450,atk:45,
+ boss:"堕天使",hp:1200,atk:105,
  reward:700,relic:"天使の羽根"},
  {name:"魔王城",icon:"🏰",lv:20,max:20,
- boss:"魔王",hp:900,atk:75,
+ boss:"魔王",hp:2400,atk:180,
  reward:1500,relic:"魔王の心臓"}
 ];
 
@@ -1126,12 +1146,12 @@ function enemy(boss){
  const r=d.run,m=maps[r.map];
  const pool=mobs[r.map];
  const hp=boss?m.hp:
- 25+r.map*65+r.floor*7;
+ 65+r.map*145+r.floor*(14+r.map*5);
  r.enemy={
  name:boss?m.boss:
  pool[Math.floor(Math.random()*pool.length)],
  hp,maxHp:hp,
- atk:boss?m.atk:7+r.map*13+r.floor,
+ atk:boss?m.atk:16+r.map*23+r.floor*3,
  boss
  };
  d.log=r.enemy.name+"が現れた！";
@@ -1194,8 +1214,10 @@ function attack(magic){
  d.log="会心の一撃！ ";
  }else d.log="";
 
+ const strike=window.combatTraitsV27.strike(e,magic,hit);
+ hit=strike.damage;
  e.hp=Math.max(0,e.hp-hit);
- d.log+=hit+"ダメージを与えた！";
+ d.log+=hit+"ダメージを与えた！"+strike.note;
 
  if(e.hp===0){
  a.wins=(a.wins||0)+1;
@@ -1222,12 +1244,10 @@ function attack(magic){
  r.floor++;
  }
  }else{
- const damage=Math.max(1,e.atk-h.def-
- (armors[a.armor]||0)-
-(window.equipmentUpgradeBonus?.(a.armor)||0)+
- Math.floor(Math.random()*5));
+ const counter=window.combatTraitsV27.counter(e,h,h.def,(armors[a.armor]||0)+(window.equipmentUpgradeBonus?.(a.armor)||0));
+ const damage=counter.damage;
  h.hp=Math.max(0,h.hp-damage);
- d.log+=" "+e.name+"の反撃！ "+damage+"ダメージを受けた。";
+ d.log+=" "+e.name+"の反撃！ "+damage+"ダメージを受けた。"+counter.note;
  if(h.hp===0){
  d.run=null;
  d.log+=" 力尽きて探索失敗……。";
@@ -8691,7 +8711,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.26.1<br>"+
+ "異世界転生くじ Ver.27.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8703,6 +8723,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.27.0 戦闘バランス調整・魔物の特殊能力<br>"+
  "Ver.26.1 ダンジョン反撃演出修正<br>"+
  "完全無料・課金なし";
 
@@ -8737,7 +8758,7 @@ panel.innerHTML=`
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
 <details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。Google AdSenseの広告タグを設置しています。広告配信の際、Googleや第三者がCookie等を利用する場合があります。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" style="color:#ffda78">Googleのサービスを使用するサイトから収集した情報の利用</a>をご覧ください。公式サイト（https://isekai-kuji.com/）ではCloudflareの自動設定によるWeb Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告配信や解析方法の変更時には、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>更新履歴</summary><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
