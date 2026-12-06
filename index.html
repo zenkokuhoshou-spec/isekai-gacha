@@ -1465,6 +1465,14 @@ function form(i){
  pet.lv>=10?s[4]:s[0];
 }
 
+function petArt(i,compact=false){
+ const speciesRow=species[i];
+ const pet=p.owned[i];
+ const stage=pet&&pet.lv>=25?3:pet&&pet.lv>=10?2:1;
+ const art=window.v24Monster(speciesRow[0],speciesRow[1]);
+ return `<span class="petArtV35 ${compact?'petArtSmallV35':''} petStageV35-${stage}">${art}</span>`;
+}
+
 function power(){
  if(p.active===null)return 0;
  const pet=p.owned[p.active];
@@ -1566,6 +1574,12 @@ style.textContent=`
  font-size:64px;
  text-align:center
 }
+#petScreen .petArtV35{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:145px;vertical-align:middle}
+#petScreen .petArtV35 .v24sprite{width:min(190px,80%);height:145px;margin:5px auto}
+#petScreen .petStageV35-2 .v24sprite{width:min(215px,90%);height:165px;filter:saturate(1.16)}
+#petScreen .petStageV35-3 .v24sprite{width:min(245px,95%);height:185px;filter:saturate(1.3) drop-shadow(0 0 5px #d9bd7866)}
+#petScreen .petArtSmallV35{width:46px;min-height:42px;font-size:25px;margin:0 5px;vertical-align:middle}
+#petScreen .petArtSmallV35 .v24sprite{width:46px;height:42px;margin:0;animation:none;filter:none}
 #petScreen .petCard{
  border:1px solid currentColor;
  border-radius:12px;
@@ -1741,7 +1755,7 @@ function render(){
 
  html+=`
  <div class="petCard ${s[2]}">
- <div class="petIcon">${s[1]}</div>
+ <div class="petIcon">${petArt(i)}</div>
  <div class="petName">
  ${escapeText(pet.nickname)}
  </div>
@@ -1778,14 +1792,14 @@ function render(){
  <div class="entry
  ${p.owned[i]?s[2]:"locked"}">
  ${s[2]}　
- ${p.owned[i]?s[1]+" "+s[0]:"？？？"}
+ ${p.owned[i]?petArt(i,true)+" "+s[0]:"？？？"}
  </div>`).join("")}
  </div>
  <button id="petExit">
  メイン画面に戻る
  </button>
  <p class="sub" style="text-align:center">
- 異世界転生くじ Ver.5.0
+ 異世界転生くじ Ver.35.0
  </p>`;
 
  screen.innerHTML=html;
@@ -8770,7 +8784,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.34.0<br>"+
+ "異世界転生くじ Ver.35.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8782,6 +8796,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.35.0 仲間モンスター画像・進化段階表示追加<br>"+
  "Ver.34.0 古代竜のイラスト・戦闘演出追加<br>"+
  "Ver.33.0 リッチのイラスト・魔力演出追加<br>"+
  "Ver.32.0 ワイバーンのイラスト・飛行演出追加<br>"+
@@ -8826,7 +8841,7 @@ panel.innerHTML=`
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
 <details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。Google AdSenseの広告タグを設置しています。広告配信の際、Googleや第三者がCookie等を利用する場合があります。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" style="color:#ffda78">Googleのサービスを使用するサイトから収集した情報の利用</a>をご覧ください。公式サイト（https://isekai-kuji.com/）ではCloudflareの自動設定によるWeb Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告配信や解析方法の変更時には、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>更新履歴</summary><p>Ver.35.0：仲間モンスターと図鑑に制作済み画像を適用。進化段階で表示サイズなどが変化。</p><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
