@@ -538,6 +538,12 @@ renderExtra();
 </script>
 
 <script>
+window.battlePotionsV28={
+ list:[['下級回復薬','hp',50],['上級回復薬','hp',Infinity],['魔力回復薬','mp',50]],
+ read(){try{return JSON.parse(localStorage.getItem('isekai-craft-v8'))}catch(e){return null}},
+ html(prefix,h,active=true){if(!active)return '';const c=this.read();return `<div style="grid-column:1/-1"><details><summary>🧪 回復薬を使う</summary>${this.list.map((r,i)=>{const n=Math.max(0,Number(c?.items?.[i])||0);const max=r[1]==='hp'?h.maxHp:h.maxMp;return `<button id="${prefix}Potion${i}" ${!n||h[r[1]]>=max?'disabled':''}>${r[0]}（${n}個）</button>`}).join('')}<small>使用すると敵が反撃します。錬金術工房で作成できます。</small></details></div>`},
+ use(h,i){const r=this.list[i],c=this.read();if(!r||!h||h.hp<=0||!c?.items||!(c.items[i]>0))return null;const max=r[1]==='hp'?h.maxHp:h.maxMp;const amount=Math.min(max-h[r[1]],r[2]);if(!(amount>0))return null;c.items[i]--;try{localStorage.setItem('isekai-craft-v8',JSON.stringify(c))}catch(e){alert('回復薬の保存に失敗しました。');return null}h[r[1]]+=amount;return r[0]+'を使用！ '+r[1].toUpperCase()+'が'+amount+'回復。';}
+};
 window.combatTraitsV27={
  strike(e,magic,damage){
  const n=e.name; let note="";
@@ -847,6 +853,14 @@ if(type==="magic")h.mp-=10;
  window.v24Motion(screen,".enemyIcon",e.name,type==="magic",e.hp===0,e.hp>0);
 }
 
+function advPotion(i){
+ const h=a.hero,e=a.enemy;if(!h||!e||e.hp<=0||h.hp<=0)return;
+ const note=window.battlePotionsV28.use(h,i);if(!note)return;
+ const counter=window.combatTraitsV27.counter(e,h,h.def,bonus("armor"));
+ h.hp=Math.max(0,h.hp-counter.damage);a.log=note+" "+e.name+"の反撃！ "+counter.damage+"ダメージを受けた。"+counter.note;
+ if(!h.hp)a.log+=" 力尽きてしまった……。";
+ finish();window.v24Motion(screen,".enemyIcon",e.name,false,false,true);
+}
 function rest(){
  if(!a.hero)return;
  a.hero.hp=a.hero.maxHp;
@@ -936,6 +950,7 @@ function renderAdv(){
  <button id="advMagic" ${!active||h.mp<10?"disabled":""}>
  ✨ 魔法 MP10
  </button>
+ ${window.battlePotionsV28.html("adv",h,active)}
  <button id="advNext" ${active||h.hp<=0?"disabled":""}>
  冒険に出る
  </button>
@@ -973,6 +988,7 @@ function renderAdv(){
 
  el("advAttack").onclick=()=>battle("attack");
  el("advMagic").onclick=()=>battle("magic");
+ for(let i=0;i<3;i++){const btn=el("advPotion"+i);if(btn)btn.onclick=()=>advPotion(i);}
  el("advNext").onclick=encounter;
  el("advEscape").onclick=escapeBattle;
  el("advRest").onclick=rest;
@@ -1270,6 +1286,14 @@ function attack(magic){
  window.v24Motion(screen,".dgBattleCard",e.name,magic,e.hp===0,e.hp>0);
 }
 
+function dgPotion(i){
+ const r=d.run,h=a.hero,e=r?.enemy;if(!h||!e||e.hp<=0||h.hp<=0)return;
+ const note=window.battlePotionsV28.use(h,i);if(!note)return;
+ const counter=window.combatTraitsV27.counter(e,h,h.def,(armors[a.armor]||0)+(window.equipmentUpgradeBonus?.(a.armor)||0));
+ h.hp=Math.max(0,h.hp-counter.damage);d.log=note+" "+e.name+"の反撃！ "+counter.damage+"ダメージを受けた。"+counter.note;
+ if(!h.hp){d.run=null;d.log+=" 力尽きて探索失敗……。";}
+ update();window.v24Motion(screen,".dgBattleCard",e.name,false,false,true);
+}
 function retreat(){
  if(!confirm("探索を中断して帰還しますか？"))return;
  d.run=null;
@@ -1336,6 +1360,7 @@ function render(){
  ${h.mp<10?"disabled":""}>
  ✨ 魔法 MP10
  </button>
+ ${window.battlePotionsV28.html("dg",h)}
  </div>`:`
  <button id="dgExplore">
  ${r.floor===m.max?"ボスに挑む":"探索する"}
@@ -1367,6 +1392,7 @@ function render(){
  bind("dgExplore",explore);
  bind("dgAttack",()=>attack(false));
  bind("dgMagic",()=>attack(true));
+ for(let i=0;i<3;i++)bind("dgPotion"+i,()=>dgPotion(i));
  bind("dgRetreat",retreat);
  bind("dgExit",exit);
 }
@@ -2706,6 +2732,7 @@ function save(){
 }
 
 function drop(){
+ c=Object.assign(c,read(CK)||{});
  let roll=Math.random()*100;
  let i=0;
 
@@ -2824,6 +2851,7 @@ let a=null;
 let mode="materials";
 
 function open(){
+ c=Object.assign(c,read(CK)||{});
  a=read(AK);
  const d=read(DK);
 
@@ -4404,8 +4432,9 @@ function attack(type){
 
  let damage=0;
  let guard=false;
-
- if(type==="magic"){
+ const potion=typeof type==="number";
+ if(potion){const note=window.battlePotionsV28.use(h,type);if(!note)return;b.log=note;}
+ else if(type==="magic"){
  h.mp-=10;
  damage=h.mag*1.5+petBonus();
  }
@@ -4420,7 +4449,7 @@ function attack(type){
  damage=h.atk+weaponBonus()+petBonus();
  }
 
- if(!guard){
+ if(!guard&&!potion){
  damage+=Math.floor(Math.random()*15);
  damage-=q[6];
 
@@ -4436,7 +4465,7 @@ function attack(type){
  damage+"のダメージ！";
  }
 
- else{
+ else if(!potion){
  b.log="防御態勢を取った。MPが5回復。";
  }
 
@@ -4618,6 +4647,7 @@ function render(){
  🛡️ 防御
  </button>
 
+ ${window.battlePotionsV28.html("abyss",h)}
  <button id="abyssRetreat">
  撤退
  </button>
@@ -4716,6 +4746,7 @@ function render(){
  bind("abyssAttack",()=>attack("normal"));
  bind("abyssMagic",()=>attack("magic"));
  bind("abyssGuard",()=>attack("guard"));
+ for(let i=0;i<3;i++)bind("abyssPotion"+i,()=>attack(i));
  bind("abyssRetreat",retreat);
 
  bind("abyssExit",()=>{
@@ -8726,7 +8757,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.27.1<br>"+
+ "異世界転生くじ Ver.28.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8738,6 +8769,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.28.0 戦闘中の回復薬使用<br>"+
  "Ver.27.1 HP・MP固定表示<br>"+
  "Ver.27.0 戦闘バランス調整・魔物の特殊能力<br>"+
  "Ver.26.1 ダンジョン反撃演出修正<br>"+
@@ -8767,14 +8799,14 @@ panel.innerHTML=`
 <details><summary>攻略・施設の使い方</summary>
 <p>装備強化：ゴールドで武器・防具を購入し、装備・強化できます。</p>
 <p>魔物育成：戦闘後に魔物を仲間にできることがあります。同行する仲間は戦闘を支援します。</p>
-<p>錬金術：素材から回復薬や能力強化薬を作れます。</p>
+<p>錬金術：素材から回復薬や能力強化薬を作れます。回復薬は戦闘中にも使用可能です。</p>
 <p>ダンジョン：Lv.1、5、10、20で順次挑戦できます。禁忌の迷宮はLv.30から。</p>
 <p>転職：Lv.10、30とギルドランクなどの条件が必要です。再転生はLv.50以上、10000Gが必要です。</p>
 <p>カジノ：ゲーム内ゴールドだけを使うミニゲームです。現金への換金はできません。</p>
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
 <details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。Google AdSenseの広告タグを設置しています。広告配信の際、Googleや第三者がCookie等を利用する場合があります。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" style="color:#ffda78">Googleのサービスを使用するサイトから収集した情報の利用</a>をご覧ください。公式サイト（https://isekai-kuji.com/）ではCloudflareの自動設定によるWeb Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告配信や解析方法の変更時には、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>更新履歴</summary><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
