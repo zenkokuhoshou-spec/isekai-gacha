@@ -127,7 +127,9 @@ window.v271HeroHud=function(h){
  return `<aside class="v271hud" aria-label="冒険者の現在のHPとMP"><div class="v271title">冒険者 Lv.${Number(h.lv)||1}</div>${meter('HP',h.hp,h.maxHp,low?'#e97572':'#65bc83',low?'v271low':'v271hp')}${meter('MP',h.mp,h.maxMp,'#7299e7','v271mp')}</aside>`;
 };
 </script>
-</head>
+<style>
+.petCombatV42{display:flex;align-items:center;gap:12px;padding:8px 12px;margin:8px 0;background:#211c35;border:1px solid #8e7856;border-radius:12px;text-align:left;overflow:hidden}.petCombatArtV42{width:84px;flex:0 0 84px;text-align:center;transform-origin:center}.petCombatArtV42 .v24sprite{width:80px!important;height:72px!important;margin:0 auto!important;object-fit:contain}.petCombatV42 strong,.petCombatV42 small{display:block}.petCombatV42 small{color:#c7b99e;font-size:11px}.petCombatV42 strong{font-size:15px;margin:4px 0}.petStrikeV42{animation:petStrikeV42 .42s ease-in-out both}@keyframes petStrikeV42{0%,100%{transform:none}25%{transform:translateX(-5px) scale(.94)}60%{transform:translateX(15px) scale(1.16);filter:brightness(1.5) drop-shadow(0 0 8px #efcf83)}}@media(prefers-reduced-motion:reduce){.petStrikeV42{animation:none}}
+</style></head>
 <body>
 <main>
 <header>
@@ -828,7 +830,9 @@ function battle(type){
  h.atk+bonus("weapon")+
  Math.floor(Math.random()*6);
 
-damage+=(window.petAttackBonus?.()||0);
+const petBase=window.petAttackBonus?.()||0;
+const heroBase=damage;
+damage+=petBase;
 if(type==="magic")h.mp-=10;
 
  const critical=Math.random()<
@@ -840,7 +844,7 @@ if(type==="magic")h.mp-=10;
  damage=strike.damage;
  e.hp=Math.max(0,e.hp-damage);
  a.log=(critical?"会心の一撃！ ":"")+
- damage+"ダメージを与えた！"+strike.note;
+ (window.petCombatV42?.log(damage,heroBase,petBase)||damage+"ダメージを与えた！")+strike.note;
 
  if(e.hp===0){
  a.wins++;
@@ -874,6 +878,7 @@ if(type==="magic")h.mp-=10;
  }
  finish();
  window.v24Motion(screen,".enemyIcon",e.name,type==="magic",e.hp===0,e.hp>0);
+ if(petBase>0)window.petCombatV42?.motion(screen);
 }
 
 function advPotion(i){
@@ -936,6 +941,7 @@ function renderAdv(){
 
  screen.innerHTML=`
  ${window.v271HeroHud(h)}
+ ${window.petCombatV42?.html()||""}
  <div class="panel">
  <div class="label">${h.title}</div>
  <h2>${h.race} ／ ${h.job}</h2>
@@ -1258,8 +1264,9 @@ function attack(magic){
  h.atk+(weapons[a.weapon]||0))
  +Math.floor(Math.random()*8)
  +d.relics.length*3
-+(magic?0:(window.equipmentUpgradeBonus?.(a.weapon)||0))
-+(window.petAttackBonus?.()||0);
++(magic?0:(window.equipmentUpgradeBonus?.(a.weapon)||0));
+ const heroBase=hit,petBase=window.petAttackBonus?.()||0;
+ hit+=petBase;
 
  if(Math.random()<Math.min(.3,h.luck*.015)){
  hit=Math.floor(hit*1.7);
@@ -1269,7 +1276,7 @@ function attack(magic){
  const strike=window.combatTraitsV27.strike(e,magic,hit);
  hit=strike.damage;
  e.hp=Math.max(0,e.hp-hit);
- d.log+=hit+"ダメージを与えた！"+strike.note;
+ d.log+=(window.petCombatV42?.log(hit,heroBase,petBase)||hit+"ダメージを与えた！")+strike.note;
 
  if(e.hp===0){
  a.wins=(a.wins||0)+1;
@@ -1307,6 +1314,7 @@ function attack(magic){
  }
  update();
  window.v24Motion(screen,".dgBattleCard",e.name,magic,e.hp===0,e.hp>0);
+ if(petBase>0)window.petCombatV42?.motion(screen);
 }
 
 function dgPotion(i){
@@ -1335,6 +1343,7 @@ function render(){
  const r=d.run;
  let html=`
  ${window.v271HeroHud(h)}
+ ${window.petCombatV42?.html()||""}
  <h1 style="text-align:center;font-size:26px">
  ダンジョン探索
  </h1>
@@ -1493,6 +1502,12 @@ function power(){
 }
 
 window.petAttackBonus=power;
+window.petCombatV42={
+ html(){const i=p.active,pet=p.owned[i];if(i===null||!pet||!species[i])return '';return `<div class="petCombatV42"><div class="petCombatArtV42">${petArt(i,true)}</div><div><small>🐾 同行中の仲間</small><strong>${form(i)} Lv.${pet.lv}</strong><small>援護攻撃力 +${power()}</small></div></div>`;},
+ split(total,base,bonus){const pet=bonus>0?Math.min(total,Math.max(0,Math.round(total*bonus/Math.max(1,base+bonus)))):0;return {hero:total-pet,pet};},
+ log(total,base,bonus){const v=this.split(total,base,bonus);return v.hero+'ダメージ！'+(bonus>0&&p.active!==null?' '+form(p.active)+'の援護攻撃！ '+v.pet+'ダメージ！':'');},
+ motion(screen){const art=screen.querySelector('.petCombatArtV42');if(!art)return;art.classList.remove('petStrikeV42');void art.offsetWidth;art.classList.add('petStrikeV42');setTimeout(()=>art.classList.remove('petStrikeV42'),450);}
+};
 
 function victory(name){
  const a=read(AK);
@@ -1834,7 +1849,7 @@ function render(){
  メイン画面に戻る
  </button>
  <p class="sub" style="text-align:center">
- 異世界転生くじ Ver.41.0
+ 異世界転生くじ Ver.42.0
  </p>`;
 
  screen.innerHTML=html;
@@ -4498,7 +4513,7 @@ function attack(type){
  if(potion){const note=window.battlePotionsV28.use(h,type);if(!note)return;b.log=note;}
  else if(type==="magic"){
  h.mp-=10;
- damage=h.mag*1.5+petBonus();
+ damage=h.mag*1.5;
  }
 
  else if(type==="guard"){
@@ -4508,11 +4523,14 @@ function attack(type){
  }
 
  else{
- damage=h.atk+weaponBonus()+petBonus();
+ damage=h.atk+weaponBonus();
  }
 
+ const petBase=!guard&&!potion?petBonus():0;
  if(!guard&&!potion){
  damage+=Math.floor(Math.random()*15);
+ const heroBase=damage;
+ damage+=petBase;
  damage-=q[6];
 
  damage=Math.max(1,Math.floor(damage));
@@ -4523,8 +4541,7 @@ function attack(type){
 
  e.hp=Math.max(0,e.hp-damage);
 
- b.log=q[3]+"に"+
- damage+"のダメージ！";
+ b.log=q[3]+"に "+(window.petCombatV42?.log(damage,heroBase,petBase)||damage+"のダメージ！");
  }
 
  else if(!potion){
@@ -4533,6 +4550,7 @@ function attack(type){
 
  if(e.hp<=0){
  victory();
+ if(petBase>0)window.petCombatV42?.motion(screen);
  return;
  }
 
@@ -4562,6 +4580,7 @@ function attack(type){
 
  save();
  render();
+ if(petBase>0)window.petCombatV42?.motion(screen);
 }
 
 function victory(){
@@ -4594,7 +4613,7 @@ function victory(){
  levelups++;
  }
 
- b.log=q[3]+"を討伐！ "+
+ b.log+=" "+q[3]+"を討伐！ "+
  q[7]+"Gと"+q[8]+"EXPを獲得！";
 
  if(levelups){
@@ -4647,6 +4666,7 @@ function render(){
 
  let html=`
  ${window.v271HeroHud(h)}
+ ${window.petCombatV42?.html()||""}
  <h1 class="abyssCenter">
  🌑 禁忌の迷宮
  </h1>
@@ -8819,7 +8839,7 @@ const version=home.querySelector(
 if(version){
 
  version.innerHTML=
- "異世界転生くじ Ver.41.0<br>"+
+ "異世界転生くじ Ver.42.0<br>"+
  "完全無料・課金なし<br>"+
  "バックアップ機能搭載";
 
@@ -8831,6 +8851,7 @@ if(footer){
 
  footer.innerHTML=
  "異世界転生くじ ～運命の冒険者～<br>"+
+ "Ver.42.0 同行魔物の表示・援護攻撃演出追加<br>"+
  "Ver.41.0 初捕獲の専用獲得演出追加<br>"+
  "Ver.40.0 神獣の仲間画像追加<br>"+
  "Ver.39.0 フェニックスの仲間画像追加<br>"+
@@ -8882,7 +8903,7 @@ panel.innerHTML=`
 <p>セーブ・設定：機種変更前にはファイルまたは引き継ぎコードを保存してください。</p></details>
 <details><summary>利用規約</summary><p>本ゲームは無料の娯楽作品です。ゲーム内通貨やアイテムに現金としての価値はなく、換金機能はありません。</p><p>不正アクセス、サービス妨害、第三者の権利を侵害する利用を禁止します。ゲーム内容は更新・変更・終了する場合があります。</p><p>保存データの完全な保持や無停止の提供は保証できません。適用法令で認められる範囲で、利用に伴う損害について責任を負いません。ただし法令上免責できない責任を除きます。</p></details>
 <details><summary>プライバシーポリシー</summary><p>ゲームの進行記録はブラウザのローカルストレージに保存します。ゲーム独自のアカウント登録やサーバーへのセーブ送信は行いません。Google AdSenseの広告タグを設置しています。広告配信の際、Googleや第三者がCookie等を利用する場合があります。詳細は<a href="https://policies.google.com/technologies/partner-sites?hl=ja" style="color:#ffda78">Googleのサービスを使用するサイトから収集した情報の利用</a>をご覧ください。公式サイト（https://isekai-kuji.com/）ではCloudflareの自動設定によるWeb Analyticsを利用し、ページ閲覧や訪問、ブラウザ・端末の種類、アクセス元の国・地域、表示性能などの統計情報を計測します。</p><p>公開基盤のCloudflareでは、配信・セキュリティ・アクセス解析のためにIPアドレス等が処理される場合があります。Cloudflare Web Analyticsは個々の訪問者を追跡する目的のサービスではありません。詳細は<a href="https://www.cloudflare.com/privacypolicy/" style="color:#ffda78">Cloudflareのプライバシーポリシー</a>をご確認ください。GitHub Pages版を利用する場合は<a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" style="color:#ffda78">GitHubのプライバシー声明</a>もご確認ください。</p><p>共有機能は利用者の操作で端末の共有機能を呼び出します。広告配信や解析方法の変更時には、この方針を更新します。</p></details>
-<details><summary>更新履歴</summary><p>Ver.41.0：初捕獲時にレア度別の獲得演出を追加。確認ボタンで閉じる。</p><p>Ver.40.0：仲間神獣の画像と待機演出を追加。</p><p>Ver.39.0：仲間フェニックスの画像と待機演出を追加。</p><p>Ver.38.0：仲間フェンリルの画像と待機演出を追加。</p><p>Ver.37.0：仲間ミミックの画像と待機演出を追加。</p><p>Ver.36.0：魔王のオリジナル画像と戦闘演出を追加。</p><p>Ver.35.0：仲間モンスターと図鑑に制作済み画像を適用。進化段階で表示サイズなどが変化。</p><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
+<details><summary>更新履歴</summary><p>Ver.42.0：同行魔物の表示、援護攻撃アニメーションとダメージ内訳を追加。</p><p>Ver.41.0：初捕獲時にレア度別の獲得演出を追加。確認ボタンで閉じる。</p><p>Ver.40.0：仲間神獣の画像と待機演出を追加。</p><p>Ver.39.0：仲間フェニックスの画像と待機演出を追加。</p><p>Ver.38.0：仲間フェンリルの画像と待機演出を追加。</p><p>Ver.37.0：仲間ミミックの画像と待機演出を追加。</p><p>Ver.36.0：魔王のオリジナル画像と戦闘演出を追加。</p><p>Ver.35.0：仲間モンスターと図鑑に制作済み画像を適用。進化段階で表示サイズなどが変化。</p><p>Ver.34.0：古代竜のオリジナル画像と戦闘演出を追加。</p><p>Ver.33.0：リッチのオリジナル画像と魔力攻撃演出を追加。</p><p>Ver.32.0：ワイバーンのオリジナル画像と飛行演出を追加。</p><p>Ver.31.0：ミノタウロスのオリジナル画像と戦斧攻撃風の演出を追加。</p><p>Ver.30.1：ゴーレム画像の表示判定を修正。</p><p>Ver.30.0：ゴーレムのオリジナル画像と重い打撃演出を追加。</p><p>Ver.29.0：オークのオリジナル画像と重量感のある攻撃アニメーションを追加。</p><p>Ver.28.0：冒険・ダンジョン・禁忌の迷宮で回復薬を使用可能に。使用すると敵が反撃します。</p><p>Ver.27.1：冒険・ダンジョン・禁忌の迷宮でHP・MPを画面上部に固定表示。</p><p>Ver.27.0：冒険・ダンジョンの敵を強化し、耐性・回避・特殊攻撃を追加。</p><p>Ver.26.1：ダンジョンの反撃アニメーションと戦闘ログを修正。</p><p>Ver.26.0：ウルフのオリジナル画像と飛びかかりアニメーションを追加。</p><p>Ver.25.0：ゴブリンのオリジナル画像と棍棒攻撃風アニメーションを追加。</p><p>Ver.24.0：スライムのオリジナル画像と戦闘アニメーションを追加。</p><p>Ver.23.0：独立した攻略ページとサイトマップを追加。</p><p>Ver.22.0：独自ドメイン isekai-kuji.com に対応。共有URLとアクセス解析設定を更新。</p><p>Ver.21.0：Cloudflare Web Analytics導入、紹介URLとプライバシーポリシーの更新。</p><p>Ver.20.0：初心者ガイド、利用規約、プライバシーポリシー、共有機能を追加。</p><p>Ver.19.0：安定化・バランス調整。</p><p>Ver.18.0：バックアップ・復元機能。</p></details>
 <details><summary>お問い合わせ</summary><p>専用窓口は準備中です。公開リポジトリのIssuesが利用可能な場合は、不具合報告にご利用ください。個人情報や引き継ぎコードは投稿しないでください。</p><p><a style="color:#ffda78" href="https://github.com/zenkokuhoshou-spec/isekai-gacha/issues">不具合報告ページ</a></p></details>
 <button id="shareGameV20">ゲームを友達に紹介する</button>
 <p id="shareStatusV20" role="status"></p>`;
